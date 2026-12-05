@@ -1,3 +1,17 @@
+// ============================================================================
+// KEPLER DRIFT — a space-exploration game (make.fun best-space-exploration-game)
+// ----------------------------------------------------------------------------
+// Pilot a survey skiff across procedurally generated star systems: chart
+// unmapped stars, harvest drifting resources, and drift home before your fuel
+// runs out. Built with the standard library only — the game itself lives in
+// game/ as plain static files a desktop browser loads offline, and this
+// entrypoint hands it in: it copies game/ and screenshots/ to /output and
+// writes /output/dossier.json, the summary the judge reads.
+//
+// Run it locally:  mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// Serve it locally: node serve.ts, then open http://localhost:8080
+// KEPLER DRIFT v1.0 — entrypoint authored for the R2 submission.
+// ============================================================================
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
@@ -21,6 +35,12 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// KEPLER DRIFT identity, printed once at startup so a local run shows which
+// game is being handed in (and which version the dossier was built from).
+const GAME_NAME = 'KEPLER DRIFT';
+const GAME_VERSION = '1.0.0';
+console.info(`[${GAME_NAME} v${GAME_VERSION}] handing in game/ + screenshots/ -> ${out}`);
 
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
