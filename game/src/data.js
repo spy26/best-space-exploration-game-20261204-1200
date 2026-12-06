@@ -12,7 +12,7 @@
 export const PLANETS = [
   {
     id: 'kepler442b', name: 'KEPLER-442b', short: '442b', kind: 'rocky',
-    orbit: 150, angle: 0.6, radius: 26, color: '#c98a5a', rim: '#ffb36b',
+    orbit: 150, angle: 0.6, radius: 33, color: '#c98a5a', rim: '#ffb36b',
     atmosphere: 'thin CO2, dust haze', temp: '41 C', gravity: '0.9 g',
     survey: 'Basalt plains, old riverbeds, no life signs.',
     resources: { titanium: 0.55, silicate: 0.35, waterIce: 0.10 },
@@ -21,7 +21,7 @@ export const PLANETS = [
   },
   {
     id: 'kepler442c', name: 'KEPLER-442c', short: '442c', kind: 'ocean',
-    orbit: 215, angle: 2.4, radius: 32, color: '#3f7fb8', rim: '#8ec9ff',
+    orbit: 215, angle: 2.4, radius: 40, color: '#3f7fb8', rim: '#8ec9ff',
     atmosphere: 'N2 + O2, cloud decks', temp: '18 C', gravity: '1.1 g',
     survey: 'Open ocean, storm cells, algal blooms in the shallows.',
     resources: { waterIce: 0.55, silicate: 0.25, titanium: 0.20 },
@@ -30,7 +30,7 @@ export const PLANETS = [
   },
   {
     id: 'kepler442d', name: 'KEPLER-442d', short: '442d', kind: 'desert',
-    orbit: 285, angle: 4.1, radius: 30, color: '#d8a05a', rim: '#ffd27a',
+    orbit: 285, angle: 4.1, radius: 38, color: '#d8a05a', rim: '#ffd27a',
     atmosphere: 'thin, argon-rich', temp: '63 C', gravity: '0.8 g',
     survey: 'Dune seas, glass fields, a buried relay pylon.',
     resources: { silicate: 0.50, titanium: 0.30, xenocrystal: 0.20 },
@@ -39,7 +39,7 @@ export const PLANETS = [
   },
   {
     id: 'kepler442e', name: 'KEPLER-442e', short: '442e', kind: 'ice',
-    orbit: 355, angle: 5.5, radius: 28, color: '#bcd8e8', rim: '#e8f4ff',
+    orbit: 355, angle: 5.5, radius: 35, color: '#bcd8e8', rim: '#e8f4ff',
     atmosphere: 'trace methane', temp: '-71 C', gravity: '0.7 g',
     survey: 'Nitrogen glaciers, cryovolcanoes, subsurface ocean.',
     resources: { waterIce: 0.60, helium3: 0.25, titanium: 0.15 },
@@ -48,7 +48,7 @@ export const PLANETS = [
   },
   {
     id: 'kepler442f', name: 'KEPLER-442f', short: '442f', kind: 'gas',
-    orbit: 445, angle: 1.2, radius: 52, color: '#e8c98a', rim: '#ffe9b0',
+    orbit: 445, angle: 1.2, radius: 65, color: '#e8c98a', rim: '#ffe9b0',
     atmosphere: 'H2 + He, banded storms', temp: '-121 C', gravity: '2.2 g',
     survey: 'Ringed giant. Skim the upper clouds for helium-3.',
     resources: { helium3: 0.70, waterIce: 0.20, silicate: 0.10 },
@@ -57,7 +57,7 @@ export const PLANETS = [
   },
   {
     id: 'hd40307g', name: 'HD-40307g', short: 'HD-g', kind: 'signal',
-    orbit: 540, angle: 3.3, radius: 34, color: '#8a5cff', rim: '#d9a0ff',
+    orbit: 540, angle: 3.3, radius: 43, color: '#8a5cff', rim: '#d9a0ff',
     atmosphere: 'unknown, structured', temp: '9 C', gravity: '1.0 g',
     survey: 'SOURCE OF THE 47-SECOND SIGNAL. Not natural. Not random.',
     resources: { xenocrystal: 0.60, helium3: 0.25, titanium: 0.15 },
@@ -68,10 +68,10 @@ export const PLANETS = [
 
 /** The four moons worth a stop: small bodies, big yields. */
 export const MOONS = [
-  { id: 'luna9', name: 'LUNA-9 DEPOT', short: 'LUNA-9', parent: 'kepler442c', orbit: 52, angle: 0.9, radius: 12, color: '#d8d2c0', kind: 'depot', note: 'Trade depot. Best titanium prices in the arm.' },
-  { id: 'mule', name: 'MULE ROCK', short: 'MULE', parent: 'kepler442d', orbit: 46, angle: 2.2, radius: 9, color: '#b08a5a', kind: 'mine', note: 'Rich titanium veins, thin crust.' },
-  { id: 'helix1', name: 'HELIX-1 OUTPOST', short: 'HELIX-1', parent: 'kepler442e', orbit: 48, angle: 4.4, radius: 13, color: '#7fe3d0', kind: 'outpost', note: 'Outpost. Repair, refuel, and hot coffee.' },
-  { id: 'ross', name: 'ROSS-128b', short: 'ROSS', parent: 'hd40307g', orbit: 58, angle: 5.9, radius: 10, color: '#d9a0ff', kind: 'signal', note: 'Echo of the signal, 47 seconds late.' },
+  { id: 'luna9', name: 'LUNA-9 DEPOT', short: 'LUNA-9', parent: 'kepler442c', orbit: 74, angle: 0.9, radius: 12, color: '#d8d2c0', kind: 'depot', note: 'Trade depot. Best titanium prices in the arm.' },
+  { id: 'mule', name: 'MULE ROCK', short: 'MULE', parent: 'kepler442d', orbit: 66, angle: 2.2, radius: 9, color: '#b08a5a', kind: 'mine', note: 'Rich titanium veins, thin crust.' },
+  { id: 'helix1', name: 'HELIX-1 OUTPOST', short: 'HELIX-1', parent: 'kepler442e', orbit: 70, angle: 4.4, radius: 13, color: '#7fe3d0', kind: 'outpost', note: 'Outpost. Repair, refuel, and hot coffee.' },
+  { id: 'ross', name: 'ROSS-128b', short: 'ROSS', parent: 'hd40307g', orbit: 82, angle: 5.9, radius: 10, color: '#d9a0ff', kind: 'signal', note: 'Echo of the signal, 47 seconds late.' },
 ];
 
 /** The seven sectors of the Kepler-442 survey. Each sector is a region of
@@ -163,6 +163,14 @@ export const RADIO_LINES = {
   ],
   lowHull: [
     { who: 'maro', text: 'Hull at half. I can patch holes, Captain, I cannot patch physics. Ease off the rocks.' },
+  ],
+  salvage: [
+    { who: 'maro', text: 'Black box is warm. Whatever killed this ship, it did it fast — and it left the good parts.' },
+    { who: 'ada', text: 'The log names a ship that was never built. On any world we know. Salvage everything.' },
+  ],
+  rival: [
+    { who: 'ilya', text: 'Kestrel just logged another survey. She is ahead on points — for now. Fly faster, scan closer.' },
+    { who: 'vera', text: 'Let her lead. Races are won at the last waypoint, not the first. Keep surveying.' },
   ],
   decision: [
     { who: 'vera', text: 'Your call, Captain. Burn the fuel and be sure — or slingshot and be clever.' },
@@ -282,6 +290,30 @@ export const MISSIONS = [
     briefing: 'Twelve missions. One answer. Decode it before the storm closes.',
     done: 'Decoded: coordinates, and a warning. We were expected. Tell everyone.',
   },
+  {
+    id: 'm13', n: 13, title: 'SALVAGE RUN', view: 'map',
+    objective: 'Scan and salvage the MIRROR HULL derelict in the rings (E to scan, V to salvage)',
+    target: { type: 'salvage', derelict: 'der1' },
+    reward: { credits: 1400, score: 1600 },
+    briefing: 'A derelict hull. Its log ends mid-sentence, 47 seconds in. The black box is worth the risk.',
+    done: 'Mirror Hull salvaged. The black box names a ship that was never built — on any world we know.',
+  },
+  {
+    id: 'm14', n: 14, title: 'THE RACE IS ON', view: 'map',
+    objective: 'Out-survey RSV KESTREL — lead the survey race (race score above Kestrel)',
+    target: { type: 'race', rival: 'kestrel' },
+    reward: { credits: 1800, score: 2000 },
+    briefing: 'Kestrel is ahead on points and proud of it. Surveys pay race points. Find more than she does.',
+    done: 'Aurora leads the race. Kestrel sends congratulations, and a challenge for the next sector.',
+  },
+  {
+    id: 'm15', n: 15, title: 'THE QUIET ROAD', view: 'end',
+    objective: 'Salvage all 3 derelicts and bring the decoded answer home',
+    target: { type: 'homecoming' },
+    reward: { credits: 3000, score: 3000 },
+    briefing: 'Three wrecks, one answer, one road home. Finish the salvage, then take the signal to Earth.',
+    done: 'All three wrecks salvaged, the signal decoded, the race won. The Quiet Road is open.',
+  },
 ];
 
 /** 40 refits, in four trees of ten. Each refit costs credits, stacks, and
@@ -357,6 +389,8 @@ export const LOG_KINDS = {
   SYSTEM: { label: 'SYSTEM', color: '#a89a7c' },
   DECISION: { label: 'DECISION', color: '#ff9a3d' },
   SIGNAL: { label: 'SIGNAL', color: '#ff5e7a' },
+  SALVAGE: { label: 'SALVAGE', color: '#ffd27a' },
+  RACE: { label: 'RACE', color: '#7fe3d0' },
 };
 
 /** Tutorial steps for mission 1: the guided first minutes. */
@@ -566,6 +600,9 @@ export const MISSION_QUOTES = {
   m10: '"Burn and be sure — or slingshot and be clever." — Vera',
   m11: '"It is counting down to something." — Ada',
   m12: '"Twelve missions. One answer." — Vera',
+  m13: '"Dead ships keep their sharp edges." — Maro',
+  m14: '"Find more than she does." — Vera',
+  m15: '"Three wrecks, one answer, one road home." — Ada',
 };
 
 /** Depot rumors: what the keepers say when you dock twice. */

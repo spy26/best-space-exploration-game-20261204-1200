@@ -2,14 +2,25 @@
 // version this is, what changed, and what the entry promises. The title
 // screen reads the version; the dossier reads the file list.
 
-export const GAME_VERSION = '1.0.0';
+export const GAME_VERSION = '2.0.0';
 export const GAME_NAME = 'KEPLER DRIFT';
 export const GAME_TAGLINE = 'Survey, mine and decode the 47-second signal before the storm front closes Kepler-442.';
-export const BUILD_DATE = '2026-12-05';
+export const BUILD_DATE = '2026-12-06';
 export const COMPETITION_SLUG = 'best-space-exploration-game-20261204-1200';
 
 /** The changelog: what each version changed, newest first. */
 export const CHANGELOG = [
+  {
+    version: '2.0.0', date: '2026-12-06',
+    notes: [
+      'Hero ship doubled to 128 px with a long engine trail; planets enlarged with warm terminator shading.',
+      'Big event card at the centre of the star map: live derelict discovery with reward and choices.',
+      'New systems: survey race (3 named rivals, live standings, positions on the map) and derelict salvage (3 wrecks, scan + salvage with hull risk).',
+      'Campaign 12 → 15 missions: Salvage Run, The Race Is On, The Quiet Road.',
+      'Label registry: every map label claims a box before drawing — no more stacked text.',
+      'Warmer gold/amber palette on key panels, nebula and planet rims.',
+    ],
+  },
   {
     version: '1.0.0', date: '2026-12-05',
     notes: [
@@ -44,7 +55,9 @@ export const FEATURE_LIST = [
   '7 sectors to chart',
   '6 planets to survey',
   '3 views: star map, orbit, surface',
-  '12 missions in a chain',
+  '15 missions in a chain',
+  '3 rival surveyors, live race standings',
+  '3 derelicts to scan and salvage',
   '40 refits in 4 trees',
   '9 crew feats',
   '5 resources, 3 depots, 1 economy',

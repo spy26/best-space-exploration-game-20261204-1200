@@ -122,8 +122,11 @@ function autopilotInput(world, shot) {
     9: state.planets.find((p) => p.id === 'hd40307g'),
     10: state.anomalies.find((a) => a.id === 'an3'),
     11: state.planets.find((p) => p.id === 'hd40307g'),
+    12: state.derelicts.find((d) => d.id === 'der1'),
+    13: state.planets.find((p) => p.id === 'kepler442f'),
+    14: state.planets.find((p) => p.id === 'hd40307g'),
   };
-  const t = targets[Math.min(state.missionIndex, 11)];
+  const t = targets[Math.min(state.missionIndex, 14)];
   if (!t) return none;
   return steerToward(state, t.x, t.y);
 }
@@ -178,9 +181,14 @@ export function stageShot(name, seed, variant) {
       if (state.over) break;
     }
     // Land the rover on 442d and drive it into the crystal field.
+    state.mining.active = false;
     state.view = VIEW_SURFACE;
     state.rover.landed = true;
     state.rover.x = 320;
+    // v2 staging: the lander wreck is scanned, so the salvage card shows
+    // the live offer; the rover works the field beside it.
+    const der3 = state.derelicts.find((d) => d.id === 'der3');
+    if (der3) der3.scanned = true;
     for (let i = 0; i < (seconds - 30) / STEP; i += 1) {
       stepWorld(world, autopilotInput(world, 'surface'), STEP);
       if (state.over) break;
@@ -216,6 +224,27 @@ export function stageShot(name, seed, variant) {
     stepWorld(world, autopilotInput(world, 'play'), STEP);
     if (state.over) break;
   }
+  // v2 staging: steer the hero ship to the lower-centre anchor (680, 640)
+  // — clear of the event card above it, the Kestrel-9 wreck, the planets
+  // and the side panels — so the 128 px ship and its long trail own the
+  // lower frame.
+  for (let i = 0; i < 12 / STEP; i += 1) {
+    if (Math.hypot(state.ship.x - 680, state.ship.y - 640) < 60) break;
+    stepWorld(world, steerToward(state, 680, 640), STEP);
+    if (state.over) break;
+  }
+  // v2 staging: the Mirror Hull is the live discovery — the big event
+  // card shows it, the rival race is mid-flight, and the hero ship is
+  // en route to the ringed giant with a long trail behind it.
+  const der1 = state.derelicts.find((d) => d.id === 'der1');
+  state.activeEvent = {
+    kind: 'DERELICT', tag: 'DERELICT — SALVAGE',
+    title: der1.name,
+    sub: 'A derelict hull in the rings. Its log ends mid-sentence, 47 seconds in. Ada wants the black box.',
+    reward: `+${der1.value} PTS · +${der1.reward.credits} CR · +${der1.reward.xenocrystal} XENOCRYSTAL`,
+    risk: der1.risk,
+    options: ['1  SCAN THE WRECK', '2  SALVAGE — RISK: HULL −8', '3  PRESS ON TO 442f'],
+  };
   cleanTransient(state);
   return { world, view: VIEW_MAP, best: state.score };
 }
@@ -245,8 +274,20 @@ export function seedEndState(state) {
   state.decodeProgress = state.decodeNeeded;
   state.decoded = true;
   state.score += 2500;
-  state.missionsDone = 12;
-  state.missionIndex = 12;
+  state.missionsDone = 15;
+  state.missionIndex = 15;
+  // v2: all three derelicts salvaged, the race won on survey points.
+  for (const d of state.derelicts) {
+    if (!d.salvaged) {
+      d.scanned = true;
+      d.salvaged = true;
+      state.stats.salvaged += 1;
+      state.score += d.value;
+    }
+  }
+  state.raceScore = Math.max(state.raceScore, ...state.rivals.map((r) => r.score)) + 240;
+  state.log.unshift({ kind: 'SALVAGE', text: 'All 3 derelicts salvaged — black boxes recovered, race won.', time: '04:10', simTime: state.simTime });
+  if (state.log.length > 8) state.log.length = 8;
   state.sectorsSurveyed = ['s1', 's2', 's3', 's4', 's5', 's6', 's7'];
   state.stats.sectorsVisited = 7;
   state.log.unshift({ kind: 'SIGNAL', text: 'DECODED — the 47-second signal is coordinates, and a warning.', time: '04:11', simTime: state.simTime });
@@ -266,7 +307,7 @@ export function seedEndState(state) {
   state.screen = 'end';
   state.ending = 'good';
   state.endStats = {
-    score: state.score, credits: state.credits, missions: 12,
+    score: state.score, credits: state.credits, missions: 15,
     sectors: 7, planets: 6, anomalies: 3, mined: state.stats.mined,
     trades: state.stats.trades, profit: state.stats.profit,
     refits: state.stats.refits, feats: state.featsEarned.length,
@@ -303,10 +344,10 @@ export function milestoneCheck(state, view) {
 export function describeShot(name) {
   const descriptions = {
     start: 'Title screen: KEPLER DRIFT, the crew, the controls. Never the cover.',
-    play: 'Star map mid-action: the ship en route, 6 planets, belt, anomalies, full HUD, discovery log.',
-    orbit: 'Orbital insertion: ringed giant, BURN vs SLINGSHOT decision card, five gauges, storm clock.',
-    surface: 'Surface ops: rover drilling crystals, Helix-1 outpost, dust wall, O2 and suit bars, log strip.',
-    end: 'End screen: decoded signal, expedition statistics, feats, final log entries, grade.',
+    play: 'Star map mid-action: hero ship en route, derelict event card, rival race, 6 planets, belt, anomalies, full HUD, discovery log.',
+    orbit: 'Orbital insertion: ringed giant, BURN vs SLINGSHOT decision card, race ticker, five gauges, storm clock.',
+    surface: 'Surface ops: rover drilling crystals, derelict salvage card, rival rover, dust wall, O2 and suit bars, log strip.',
+    end: 'End screen: decoded signal, race standings, salvage count, expedition statistics, feats, final log entries, grade.',
   };
   return descriptions[name] || descriptions.play;
 }

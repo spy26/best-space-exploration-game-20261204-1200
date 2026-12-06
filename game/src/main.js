@@ -6,7 +6,7 @@
 
 import { STEP, DEFAULT_SEED, BEST_KEY, VIEW_MAP, VIEW_ORBIT, VIEW_SURFACE, VIEW_REFIT, VIEW_END, VIEW_TITLE } from './config.js';
 import { UPGRADES } from './data.js';
-import { createWorld, stepWorld, startScan, tryDock, makeDecision, buyUpgrade, jumpToSector, pushMessage, validateWorld } from './world.js';
+import { createWorld, stepWorld, startScan, tryDock, makeDecision, buyUpgrade, jumpToSector, pushMessage, validateWorld, trySalvage, scanNearestDerelict } from './world.js';
 import { createInput, attachInput, drainPressed, drainClick } from './input.js';
 import { createAudio } from './audio.js';
 import { setupCanvas, drawStarMap } from './render.js';
@@ -74,7 +74,7 @@ function saveBest(score) {
 world.state.best = loadBest();
 bootDiagnostics(world);
 // Debug handle for play-testing: window.__kepler exposes the live world.
-window.__kepler = { get world() { return world; }, get state() { return world.state; }, version: '1.0.0' };
+window.__kepler = { get world() { return world; }, get state() { return world.state; }, version: '2.0.0' };
 const options = loadOptions();
 applyDifficulty(world.state, options);
 let lastAutosaveAt = 0;
@@ -108,6 +108,11 @@ function handleAction(action) {
         if (makeDecision(state, 'slingshot')) audio.burn();
       }
       break;
+    case 'salvage':
+      if (!state.over) {
+        if (trySalvage(state)) audio.trade();
+      }
+      break;
     case 'cycleView':
       cycleView();
       break;
@@ -121,10 +126,12 @@ function handleAction(action) {
     case 'one':
       if (state.view === 'refit') refitTree = 'ENGINE';
       else if (state.view === 'orbit') handleAction('decide1');
+      else if (state.view === 'map' && !state.over) scanNearestDerelict(state);
       break;
     case 'two':
       if (state.view === 'refit') refitTree = 'HULL';
       else if (state.view === 'orbit') handleAction('decide2');
+      else if (!state.over) handleAction('salvage');
       break;
     case 'three':
       if (state.view === 'refit') refitTree = 'SCANNER';
@@ -195,7 +202,7 @@ function restart() {
   world.state.best = loadBest();
 bootDiagnostics(world);
 // Debug handle for play-testing: window.__kepler exposes the live world.
-window.__kepler = { get world() { return world; }, get state() { return world.state; }, version: '1.0.0' };
+window.__kepler = { get world() { return world; }, get state() { return world.state; }, version: '2.0.0' };
 const options = loadOptions();
 applyDifficulty(world.state, options);
 let lastAutosaveAt = 0;
@@ -345,7 +352,7 @@ function frame(time) {
   }
   render();
   if (statusEl) {
-    statusEl.textContent = `Score ${Math.round(state.score)}, mission ${state.missionsDone + 1} of 12, storm in ${Math.max(0, Math.round(state.stormIn))} seconds.`;
+    statusEl.textContent = `Score ${Math.round(state.score)}, mission ${state.missionsDone + 1} of 15, storm in ${Math.max(0, Math.round(state.stormIn))} seconds.`;
   }
   if (!staged) requestAnimationFrame(frame);
 }
@@ -382,9 +389,10 @@ function bootDiagnostics(worldArg) {
     const issues = validateWorld(state);
     // eslint-disable-next-line no-console
     console.log(
-      `[KEPLER DRIFT v1.0.0] seed ${state.seed} · ${state.planets.length} planets · ` +
-      `${state.anomalies.length} anomalies · ${state.belt.length} belt rocks · ` +
-      `${state.stars.length} stars · missions ${state.missionsDone}/12 · ` +
+      `[KEPLER DRIFT v2.0.0] seed ${state.seed} · ${state.planets.length} planets · ` +
+      `${state.anomalies.length} anomalies · ${state.rivals.length} rivals · ${state.derelicts.length} derelicts · ` +
+      `${state.belt.length} belt rocks · ` +
+      `${state.stars.length} stars · missions ${state.missionsDone}/15 · ` +
       (issues.length === 0 ? 'world valid' : `ISSUES: ${issues.join(' | ')}`),
     );
   } catch {

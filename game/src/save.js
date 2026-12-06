@@ -191,7 +191,7 @@ export function describeSlot(slot) {
   if (!data) return `Slot ${slot + 1}: empty.`;
   const minutes = Math.floor(data.savedAtMissionTime / 60);
   const seconds = Math.floor(data.savedAtMissionTime % 60);
-  return `Slot ${slot + 1}: ${data.rank}, ${data.score.toLocaleString('en-US')} pts, mission ${data.missionsDone + 1}/12, ${minutes}:${String(seconds).padStart(2, '0')} flown.`;
+  return `Slot ${slot + 1}: ${data.rank}, ${data.score.toLocaleString('en-US')} pts, mission ${data.missionsDone + 1}/15, ${minutes}:${String(seconds).padStart(2, '0')} flown.`;
 }
 
 /** The slots summary: all three slots in one line each, for the load screen. */
@@ -199,6 +199,6 @@ export function slotsSummary() {
   return listSlots().map((s) => {
     if (s.empty) return `Slot ${s.slot + 1}: empty`;
     const minutes = Math.floor(s.missionTime / 60);
-    return `Slot ${s.slot + 1}: ${s.rank}, ${s.score.toLocaleString('en-US')} pts, ${s.missions}/12 missions, ${minutes} min`;
+    return `Slot ${s.slot + 1}: ${s.rank}, ${s.score.toLocaleString('en-US')} pts, ${s.missions}/15 missions, ${minutes} min`;
   });
 }

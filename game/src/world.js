@@ -19,6 +19,10 @@ import {
   createParticles, spawnExhaust, spawnMiningBurst, spawnImpact, spawnScanRing,
   spawnJumpBurst, stepParticles,
 } from './particles.js';
+import {
+  createRivals, createDerelicts, stepRivals, rivalStandings,
+  nearestDerelict, salvageableDerelict, salvageDerelict, addRace,
+} from './rivals.js';
 import { createTutorial, tickTutorial } from './tutorial.js';
 import {
   MISSION_BRIEFINGS, MISSION_DEBRIEFS, FEAT_LINES, PLANET_BANTER, ambientLine,
@@ -122,6 +126,10 @@ export function createWorld(seed) {
     radio: [],
     radioIndex: 0,
     planets, moons, belt, stars, anomalies, prices,
+    rivals: createRivals(seed),
+    derelicts: createDerelicts(),
+    raceScore: 0, raceLeader: 'RSV KESTREL', racePosition: 2,
+    activeEvent: null,
     sectorsSurveyed: [],
     lifepod: { x: 905, y: 210, rescued: false, found: false },
     orbitTarget: 'hd40307g',
@@ -133,7 +141,7 @@ export function createWorld(seed) {
     docked: null,
     tradeLog: [],
     stats: {
-      distance: 0, scans: 0, mined: 0, minedByResource: { titanium: 0, helium3: 0, waterIce: 0, silicate: 0, xenocrystal: 0 },
+      distance: 0, scans: 0, mined: 0, salvaged: 0, minedByResource: { titanium: 0, helium3: 0, waterIce: 0, silicate: 0, xenocrystal: 0 },
       trades: 0, profit: 0, jumps: 0, burns: 0, slingshots: 0, damageTaken: 0,
       planetsSurveyed: 0, anomaliesScanned: 0, sectorsVisited: 1, refits: 0,
     },
@@ -371,6 +379,20 @@ export function checkMission(state) {
       if (state.decoded) completeMission(state);
       break;
     }
+    case 'salvage': {
+      const d = state.derelicts.find((x) => x.id === t.derelict);
+      if (d && d.salvaged) completeMission(state);
+      break;
+    }
+    case 'race': {
+      const rival = state.rivals.find((x) => x.id === t.rival);
+      if (rival && state.raceScore > rival.score) completeMission(state);
+      break;
+    }
+    case 'homecoming': {
+      if (state.decoded && state.derelicts.every((x) => x.salvaged)) completeMission(state);
+      break;
+    }
     default:
       break;
   }
@@ -446,6 +468,15 @@ export function stepWorld(world, input, dt) {
     pushLog(state, 'TRADE', `MARKET: ${event.headline}`);
   }
 
+  // --- The survey race: rivals fly the same clock ---------------------
+  stepRivals(state, dt);
+  if (state.racePosition === 1 && !state._raceLeadLogged) {
+    state._raceLeadLogged = true;
+    pushLog(state, 'RACE', 'Aurora leads the survey race — Kestrel is behind us now.');
+    pushRadio(state, 'rival');
+  }
+  if (state.racePosition > 1) state._raceLeadLogged = false;
+
   // --- Ship flight on the star map -------------------------------------
   if (state.view === 'map' && !state.docked) {
     const ax = (input.right ? 1 : 0) - (input.left ? 1 : 0);
@@ -483,7 +514,7 @@ export function stepWorld(world, input, dt) {
     if (ship.y > 760) { ship.y = 760; ship.vy = -Math.abs(ship.vy) * 0.5; }
     // Trail: the last 26 positions, for the engine glow.
     ship.trail.unshift({ x: ship.x, y: ship.y });
-    if (ship.trail.length > 26) ship.trail.length = 26;
+    if (ship.trail.length > 40) ship.trail.length = 40;
     // Belt collisions: a rock hit costs hull (less with plating).
     for (const rock of state.belt) {
       const rx = 640 + Math.cos(rock.angle + state.simTime * 0.01) * rock.radius;
@@ -547,16 +578,21 @@ export function stepWorld(world, input, dt) {
     if (Math.abs(rover.x - state.dustStorm.x) < 120) {
       rover.suit = Math.max(0, rover.suit - 1.2 * dt);
     }
-    // Drill: hold X near a crystal to mine it.
-    if (input.mine) {
+    // Drill: hold X near a crystal to mine it. A full rover hold stops
+    // the drill — the HUD must never read past its own maximum.
+    if (input.mine && roverCargoUsed(state) < 160 + eff.roverCargo) {
       for (const c of state.crystals) {
         if (c.mined) continue;
         if (Math.abs(rover.x - c.x) < 70) {
           rover.drill += dt * eff.surfaceMine;
           if (rover.drill >= 0.9) {
             rover.drill = 0;
+            // The last crystal only pays what the hold still fits: the
+            // cargo readout must never pass its own maximum.
+            const room = (160 + eff.roverCargo) - roverCargoUsed(state);
+            const got = Math.min(c.amount, Math.max(0, room));
+            if (got <= 0) break;
             c.mined = true;
-            const got = c.amount;
             const key = c.kind;
             state.rover.cargo[key] += got;
             state.stats.mined += got;
@@ -580,7 +616,9 @@ export function stepWorld(world, input, dt) {
   }
 
   // --- Mining (ship) -----------------------------------------------------
-  if (state.mining.active) {
+  // Map only: the ship's drill must not keep running while the player is
+  // on the surface — the v1 surface log was full of ship-mining entries.
+  if (state.mining.active && state.view === 'map') {
     state.mining.progress += dt * eff.mineSpeed;
     if (state.mining.progress >= 1.1) {
       state.mining.progress = 0;
@@ -673,6 +711,11 @@ export function startScan(state) {
     const d = Math.hypot(ship.x - a.x, ship.y - a.y);
     if (d < eff.scanRange + eff.anomalyRange && d < bestD) { best = { type: 'anomaly', ref: a }; bestD = d; }
   }
+  for (const d of state.derelicts) {
+    if (d.surface || d.scanned) continue;
+    const dist = Math.hypot(ship.x - d.x, ship.y - d.y);
+    if (dist < eff.scanRange + eff.anomalyRange && dist < bestD) { best = { type: 'derelict', ref: d }; bestD = dist; }
+  }
   if (!best) {
     pushMessage(state, 'NOTHING IN SCAN RANGE', 'warn');
     return false;
@@ -695,10 +738,29 @@ export function finishScan(state) {
     state.stats.scans += 1;
     state.stats.planetsSurveyed += 1;
     addScore(state, p.value, `SURVEY ${p.short}`);
+    addRace(state, p.value);
     pushLog(state, 'SURVEY', `${p.name} surveyed — ${p.survey}`);
     pushRadioLines(state, PLANET_BANTER[p.id]);
     pushRadio(state, 'scan');
     state.decodeProgress = Math.min(state.decodeNeeded, state.decodeProgress + eff.decode);
+    checkDecode(state);
+  } else if (target.type === 'derelict') {
+    const d = target.ref;
+    d.scanned = true;
+    state.stats.scans += 1;
+    addScore(state, d.value, `DERELICT ${d.name}`);
+    addRace(state, d.value);
+    pushLog(state, 'SALVAGE', `${d.name} scanned — ${d.blurb} Press V to salvage.`);
+    pushRadio(state, 'salvage');
+    state.activeEvent = {
+      kind: 'DERELICT', tag: 'DERELICT — SALVAGE READY',
+      title: d.name,
+      sub: `${d.blurb} The black box is still warm.`,
+      reward: `+${d.value} PTS · +${d.reward.credits} CR · +${d.reward.xenocrystal} XENOCRYSTAL`,
+      risk: d.risk,
+      options: ['1  SCAN COMPLETE', '2  SALVAGE NOW [V]', '3  PRESS ON'],
+    };
+    state.decodeProgress = Math.min(state.decodeNeeded, state.decodeProgress + 1 + eff.decode);
     checkDecode(state);
   } else {
     const a = target.ref;
@@ -706,6 +768,7 @@ export function finishScan(state) {
     state.stats.scans += 1;
     state.stats.anomaliesScanned += 1;
     addScore(state, a.value + eff.anomalyScore, `ANOMALY ${a.name}`);
+    addRace(state, a.value + eff.anomalyScore);
     pushLog(state, 'ANOMALY', `${a.name} scanned — ${a.blurb}`);
     pushRadio(state, 'anomaly');
     state.decodeProgress = Math.min(state.decodeNeeded, state.decodeProgress + 2 + eff.decode);
@@ -748,10 +811,33 @@ export function mineTick(state) {
   state.stats.mined += amount;
   state.stats.minedByResource[chosen] += amount;
   addScore(state, amount * SCORE.mineUnit, `MINED ${amount} ${chosen.toUpperCase()}`);
+  addRace(state, amount * SCORE.mineUnit);
   pushLog(state, 'MINING', `+${amount} ${chosen} ${planet ? `from ${planet.name}` : 'from the belt'}. Hold ${cargoUsed(state)}/${eff.cargoMax}.`);
   pushMessage(state, `+${amount} ${chosen.toUpperCase()}`, 'mine');
   state.tutorial.mine = true;
   ship.fuel = Math.max(0, ship.fuel - TRAVEL.mineFuel * 0.1);
+}
+
+/** Salvage the nearest scanned wreck: the rival module rolls the hazard. */
+export function trySalvage(state) {
+  const res = salvageDerelict(state, pushLog, addScore, damageShip);
+  if (!res.ok) {
+    pushMessage(state, res.reason, 'warn');
+    return false;
+  }
+  pushRadio(state, 'salvage');
+  state.activeEvent = null;
+  return true;
+}
+
+/** Scan the nearest derelict for the event card's option 1. */
+export function scanNearestDerelict(state) {
+  const near = nearestDerelict(state, 420);
+  if (!near) {
+    pushMessage(state, 'NO WRECK IN RANGE', 'warn');
+    return false;
+  }
+  return startScan(state);
 }
 
 /** Dock at the nearest depot in range: refuel, repair, sell all cargo. */
@@ -760,7 +846,7 @@ export function tryDock(state) {
   const depots = [
     { id: 'luna9', x: state.moons.find((m) => m.id === 'luna9').x, y: state.moons.find((m) => m.id === 'luna9').y },
     { id: 'helix1', x: state.moons.find((m) => m.id === 'helix1').x, y: state.moons.find((m) => m.id === 'helix1').y },
-    { id: 'drift', x: 1090, y: 190 },
+    { id: 'drift', x: 960, y: 175 },
   ];
   let best = null;
   let bestD = Infinity;
@@ -937,7 +1023,7 @@ export function finishExpedition(state, won) {
   };
   if (won) pushRadio(state, 'end');
   pushLog(state, 'SYSTEM', won
-    ? `Expedition complete. ${state.missionsDone}/12 missions, signal decoded.`
+    ? `Expedition complete. ${state.missionsDone}/15 missions, signal decoded.`
     : 'Expedition over. The storm keeps what it catches.');
 }
 
@@ -996,7 +1082,7 @@ export function nearestDepot(state) {
   const depots = [
     { id: 'luna9', name: 'LUNA-9 DEPOT', x: state.moons.find((m) => m.id === 'luna9').x, y: state.moons.find((m) => m.id === 'luna9').y },
     { id: 'helix1', name: 'HELIX-1 OUTPOST', x: state.moons.find((m) => m.id === 'helix1').x, y: state.moons.find((m) => m.id === 'helix1').y },
-    { id: 'drift', name: 'DRIFT MARKET', x: 1090, y: 190 },
+    { id: 'drift', name: 'DRIFT MARKET', x: 960, y: 175 },
   ];
   let best = null;
   let bestD = Infinity;
@@ -1028,7 +1114,9 @@ export function validateWorld(state) {
   if (used > eff.cargoMax) issues.push(`Cargo ${used} exceeds max ${eff.cargoMax}.`);
   if (state.ship.fuel < 0 || state.ship.fuel > eff.fuelMax + 25) issues.push(`Fuel out of range: ${state.ship.fuel}.`);
   if (state.ship.hull < 0 || state.ship.hull > eff.hullMax + 40) issues.push(`Hull out of range: ${state.ship.hull}.`);
-  if (state.missionIndex < 0 || state.missionIndex > 12) issues.push(`Mission index out of range: ${state.missionIndex}.`);
+  if (state.missionIndex < 0 || state.missionIndex > 15) issues.push(`Mission index out of range: ${state.missionIndex}.`);
+  if (!state.rivals || state.rivals.length !== 3) issues.push(`Expected 3 rivals, found ${state.rivals ? state.rivals.length : 0}.`);
+  if (!state.derelicts || state.derelicts.length !== 3) issues.push(`Expected 3 derelicts, found ${state.derelicts ? state.derelicts.length : 0}.`);
   if (state.decodeProgress < 0 || state.decodeProgress > state.decodeNeeded) issues.push(`Decode progress out of range: ${state.decodeProgress}.`);
   if (state.log.length > 8) issues.push(`Discovery log over cap: ${state.log.length}.`);
   const scannedPlanets = state.planets.filter((p) => p.scanned).length;

@@ -127,7 +127,7 @@ export function compareRuns(a, b) {
   if (!a || !b) return null;
   const lines = [];
   if (a.score !== b.score) lines.push(`Score: ${a.score.toLocaleString('en-US')} vs ${b.score.toLocaleString('en-US')} (${a.score > b.score ? 'A' : 'B'} by ${Math.abs(a.score - b.score).toLocaleString('en-US')})`);
-  if (a.missions !== b.missions) lines.push(`Missions: ${a.missions}/12 vs ${b.missions}/12`);
+  if (a.missions !== b.missions) lines.push(`Missions: ${a.missions}/15 vs ${b.missions}/15`);
   if (a.time !== b.time) lines.push(`Time: ${Math.floor(a.time / 60)}:${String(a.time % 60).padStart(2, '0')} vs ${Math.floor(b.time / 60)}:${String(b.time % 60).padStart(2, '0')}`);
   lines.push(`Decoded: ${a.decoded ? 'yes' : 'no'} vs ${b.decoded ? 'yes' : 'no'}`);
   return lines;

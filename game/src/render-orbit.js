@@ -9,6 +9,7 @@
 import { FIELD, PALETTE, FONT, FONT_MONO, MARGIN } from './config.js';
 import { clamp, formatClock } from './random.js';
 import { drawNebula, drawStars, panel, text, bar } from './render.js';
+import { raceTicker, ordinal } from './rivals.js';
 import { drawParticles } from './particles.js';
 
 /** The orbit view: insertion at the target planet. */
@@ -23,6 +24,8 @@ export function drawOrbit(ctx, state) {
   if (state.particles) drawParticles(ctx, state.particles);
   drawOrbitGauges(ctx, state);
   drawOrbitSide(ctx, state, planet);
+  drawOrbitRivals(ctx, state);
+  drawRaceTicker(ctx, state);
   if (state.view === 'orbit' && !state.decisionMade) {
     drawDecisionCard(ctx, state, planet);
   } else if (state.decisionMade) {
@@ -33,8 +36,8 @@ export function drawOrbit(ctx, state) {
 /** The ringed giant, huge: it fills the right two-thirds of the frame. */
 export function drawOrbitPlanet(ctx, state, planet) {
   const cx = 880;
-  const cy = 330;
-  const r = 210;
+  const cy = 345;
+  const r = 195;
   // Glow.
   const glow = ctx.createRadialGradient(cx, cy, r * 0.5, cx, cy, r * 1.6);
   glow.addColorStop(0, planet.rim);
@@ -71,12 +74,24 @@ export function drawOrbitPlanet(ctx, state, planet) {
   ctx.ellipse(cx + r * 0.35, cy + r * 0.3, 46, 22, 0.4, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+  // Warm terminator wash: amber light spilling across the lit face.
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.clip();
+  const wash = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+  wash.addColorStop(0, 'rgba(255, 190, 110, 0.25)');
+  wash.addColorStop(0.5, 'rgba(255, 190, 110, 0)');
+  wash.addColorStop(1, 'rgba(20, 8, 30, 0.35)');
+  ctx.fillStyle = wash;
+  ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  ctx.restore();
   // Rings, tilted, crossing in front of the planet's lower half.
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(-0.28);
-  ctx.strokeStyle = 'rgba(255, 233, 176, 0.85)';
-  ctx.lineWidth = 10;
+  ctx.strokeStyle = 'rgba(255, 233, 176, 0.9)';
+  ctx.lineWidth = 12;
   ctx.beginPath();
   ctx.ellipse(0, 0, r * 1.75, r * 0.34, 0, Math.PI * 0.08, Math.PI * 0.92);
   ctx.stroke();
@@ -86,9 +101,10 @@ export function drawOrbitPlanet(ctx, state, planet) {
   ctx.ellipse(0, 0, r * 2.05, r * 0.4, 0, Math.PI * 0.12, Math.PI * 0.88);
   ctx.stroke();
   ctx.restore();
-  // Name plate.
-  text(ctx, planet.name, cx, cy - r - 38, { size: 22, color: PALETTE.hudText, align: 'center', font: `700 22px ${FONT}`, shadow: true });
-  text(ctx, `${planet.kind.toUpperCase()} · ${planet.atmosphere.toUpperCase()} · ${planet.temp} · ${planet.gravity}`, cx, cy - r - 20, { size: 11, color: PALETTE.hudMuted, align: 'center', font: `600 11px ${FONT_MONO}`, shadow: true });
+  // Name plate: clear of the top bar (the plate sat half under it when
+  // the planet was taller) and short enough to clear the status panel.
+  text(ctx, planet.name, cx, cy - r - 30, { size: 22, color: PALETTE.hudText, align: 'center', font: `700 22px ${FONT}`, shadow: true });
+  text(ctx, `${planet.kind.toUpperCase()} · ${planet.atmosphere.toUpperCase()} · ${planet.temp}`, cx, cy - r - 12, { size: 11, color: PALETTE.hudMuted, align: 'center', font: `600 11px ${FONT_MONO}`, shadow: true });
   // Mining yield callout at the TOP-LEFT, below the top bar (Fase 1 fix #2:
   // never over the decision card, never over the auto-commit line, and
   // never under the top bar).
@@ -145,6 +161,7 @@ export function drawOrbitShip(ctx, state) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(0.5);
+  ctx.scale(1.5, 1.5);
   ctx.fillStyle = PALETTE.shipHull;
   ctx.strokeStyle = '#8a7a5a';
   ctx.lineWidth = 1.5;
@@ -255,6 +272,36 @@ export function drawDecisionCard(ctx, state, planet) {
   text(ctx, `PRESS 1 OR 2 — auto-commit in ${remain} s`, x + w / 2, y + h - 12, { size: 11, color: PALETTE.hudOrange, align: 'center', font: `700 11px ${FONT_MONO}` });
 }
 
+/** v2 — the race ticker: one gold pill above the decision card, so the
+ *  rival race is visible in the orbit shot too, not just on the map. */
+export function drawRaceTicker(ctx, state) {
+  const w = 640;
+  const x = (FIELD.width - w) / 2;
+  const y = 168;
+  panel(ctx, x, y, w, 30, { fill: 'rgba(12, 10, 26, 0.88)', edge: PALETTE.hudTeal });
+  text(ctx, `SURVEY RACE   ${raceTicker(state)}`, x + w / 2, y + 20, { size: 10, color: PALETTE.hudTeal, align: 'center', font: `700 10px ${FONT_MONO}` });
+}
+
+/** v2 — rival standings mini-panel, top-left under the yield callout. */
+export function drawOrbitRivals(ctx, state) {
+  const x = MARGIN;
+  const y = MARGIN + 140;
+  const w = 250;
+  const h = 128;
+  panel(ctx, x, y, w, h, { topBar: PALETTE.hudTeal });
+  text(ctx, 'SURVEY RACE', x + 14, y + 22, { size: 11, color: PALETTE.hudTeal, font: `700 11px ${FONT_MONO}` });
+  text(ctx, `YOU ${ordinal(state.racePosition || 2)} OF 4`, x + w - 14, y + 22, { size: 10, color: PALETTE.hudGold, align: 'right', font: `700 10px ${FONT_MONO}` });
+  const rows = [
+    { name: 'YOU · AURORA', score: Math.round(state.raceScore), color: '#ffd27a' },
+    ...state.rivals.map((r) => ({ name: r.ship, score: Math.round(r.score), color: r.color })),
+  ].sort((a, b) => b.score - a.score);
+  rows.forEach((r, i) => {
+    const ry = y + 46 + i * 20;
+    text(ctx, `${i + 1}. ${r.name}`, x + 14, ry, { size: 11, color: r.color, font: `700 11px ${FONT}` });
+    text(ctx, `${r.score.toLocaleString('en-US')}`, x + w - 14, ry, { size: 11, color: r.color, align: 'right', font: `700 11px ${FONT_MONO}` });
+  });
+}
+
 /** After the decision: what happened, in one line. */
 export function drawDecisionResult(ctx, state) {
   const w = 460;
@@ -281,7 +328,7 @@ export function drawOrbitDetails(ctx, state) {
     ctx.arc(mx - 3, my + 2, mr * 0.4, 0, Math.PI * 2);
     ctx.fill();
   }
-  text(ctx, 'SHEPHERD MOONS', 620, 164, { size: 9, color: PALETTE.hudMuted, align: 'center', font: `700 9px ${FONT_MONO}` });
+  text(ctx, 'SHEPHERD MOONS', 620, 148, { size: 9, color: PALETTE.hudMuted, align: 'center', font: `700 9px ${FONT_MONO}` });
   // Fuel skiff near the lane.
   const sx = 430;
   const sy = 520;

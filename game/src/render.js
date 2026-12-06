@@ -71,6 +71,54 @@ export function text(ctx, str, x, y, opts) {
   ctx.restore();
 }
 
+/** v2 — one label registry per frame: every floating map label claims
+ *  a box before it is drawn, and a claim that would overlap an earlier
+ *  label is shifted until it is clear. That is what ends the label
+ *  pile-ups in the top planet cluster and over the depot. */
+const labelBoxes = [];
+export function resetLabels() { labelBoxes.length = 0; }
+function boxesOverlap(a, b) {
+  return a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+}
+/** Claim a centred label box at (cx, topY); returns a clear topY. */
+export function claimLabel(ctx, str, cx, topY, opts) {
+  const o = opts || {};
+  ctx.save();
+  ctx.font = o.font || `700 ${o.size || 11}px ${'"Trebuchet MS", "Segoe UI", system-ui, sans-serif'}`;
+  const w = ctx.measureText(str).width + 10;
+  ctx.restore();
+  const h = o.height || (o.size || 11) + 9;
+  // Panel-aware clamp: labels whose anchor sits near the side HUD panels
+  // (x 16-268 left, x 1012-1264 right, y 84-560) must stay clear of them —
+  // the panels are drawn after the scene and would swallow the text.
+  // Anchors at the far rim (sectors, far moons) are left alone: they sit
+  // behind panels already, as in v1, and shifting them would float them.
+  if (cx >= 200 && cx <= 1150) {
+    cx = clamp(cx, 276 + w / 2, 1004 - w / 2);
+    topY = Math.max(topY, 80);
+  }
+  const offsets = [0, 15, -15, 30, -30, 45, -45, 60, -60, 78];
+  for (const off of offsets) {
+    const y = topY + off;
+    const box = { x0: cx - w / 2, y0: y, x1: cx + w / 2, y1: y + h };
+    if (box.x0 < 8 || box.x1 > 1272 || box.y0 < 8 || box.y1 > 792) continue;
+    if (!labelBoxes.some((b) => boxesOverlap(box, b))) {
+      labelBoxes.push(box);
+      return y;
+    }
+  }
+  const y = topY + 78;
+  labelBoxes.push({ x0: cx - w / 2, y0: y, x1: cx + w / 2, y1: y + h });
+  return y;
+}
+/** Draw a centred label through the registry (single line). */
+export function placeLabel(ctx, str, cx, topY, opts) {
+  const o = opts || {};
+  const y = claimLabel(ctx, str, cx, topY, o);
+  text(ctx, str, cx, y + (o.size || 11), { ...o, align: 'center' });
+  return y;
+}
+
 export function mono(ctx, str, x, y, opts) {
   const o = opts || {};
   text(ctx, str, x, y, { ...o, font: `${o.weight || 600} ${o.size || 12}px ${FONT_MONO}` });
@@ -114,16 +162,17 @@ export function drawNebula(ctx, state) {
   ctx.fillRect(0, 0, FIELD.width, FIELD.height);
 
   const variant = state.paletteVariant === 'violet'
-    ? { ember: 0.10, rose: 0.16, violet: 0.22, teal: 0.10 }
+    ? { ember: 0.14, rose: 0.18, violet: 0.22, teal: 0.10 }
     : state.paletteVariant === 'gold'
-      ? { ember: 0.24, rose: 0.10, violet: 0.10, teal: 0.08 }
-      : { ember: 0.16, rose: 0.12, violet: 0.15, teal: 0.08 };
+      ? { ember: 0.28, rose: 0.12, violet: 0.10, teal: 0.08 }
+      : { ember: 0.22, rose: 0.16, violet: 0.15, teal: 0.08 };
   const clouds = [
     { x: 210, y: 150, r: 330, color: PALETTE.nebulaEmber, a: variant.ember },
     { x: 1050, y: 120, r: 300, color: PALETTE.nebulaViolet, a: variant.violet },
     { x: 980, y: 640, r: 360, color: PALETTE.nebulaRose, a: variant.rose },
     { x: 180, y: 640, r: 280, color: PALETTE.nebulaTeal, a: variant.teal },
-    { x: 640, y: 400, r: 420, color: PALETTE.nebulaEmber, a: 0.05 },
+    { x: 640, y: 400, r: 420, color: PALETTE.nebulaEmber, a: 0.08 },
+    { x: 640, y: 110, r: 300, color: '#ffcf7a', a: 0.10 },
   ];
   for (const c of clouds) {
     const rg = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.r);
@@ -202,7 +251,7 @@ export function drawOrbits(ctx, state) {
     ctx.fillRect(-rock.size / 2, -rock.size / 2, rock.size, rock.size * 0.7);
     ctx.restore();
   }
-  text(ctx, 'ASTEROID BELT — 90 ROCKS', 640, 400 - 300 * 0.78 - 8, { size: 9, color: PALETTE.hudMuted, align: 'center', font: `600 9px ${FONT_MONO}` });
+  placeLabel(ctx, 'ASTEROID BELT — 90 ROCKS', 640, 400 - 300 * 0.78 - 18, { size: 9, color: PALETTE.hudMuted, font: `600 9px ${FONT_MONO}` });
 }
 
 /** A planet: shaded disc with sunset rim, terminator, and label. Big, warm,
@@ -276,10 +325,23 @@ export function drawPlanet(ctx, planet, state) {
     ctx.beginPath(); ctx.arc(x + r * 0.35, y - r * 0.25, r * 0.12, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(x + r * 0.1, y + r * 0.45, r * 0.09, 0, Math.PI * 2); ctx.fill();
   }
-  // Sunset rim on the star side.
+  // Warm terminator wash: amber on the star side, deep shade opposite,
+  // so the disc reads as a lit world instead of a flat circle.
+  const wash = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+  wash.addColorStop(0, 'rgba(255, 190, 110, 0.22)');
+  wash.addColorStop(0.45, 'rgba(255, 190, 110, 0)');
+  wash.addColorStop(1, 'rgba(0, 0, 0, 0.30)');
+  ctx.fillStyle = wash;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  // Sunset rim on the star side, with a soft outer glow.
   ctx.strokeStyle = planet.rim;
-  ctx.lineWidth = 2;
-  ctx.globalAlpha = 0.85;
+  ctx.lineWidth = 6;
+  ctx.globalAlpha = 0.28;
+  ctx.beginPath();
+  ctx.arc(x, y, r + 1, Math.PI * 0.6, Math.PI * 1.5);
+  ctx.stroke();
+  ctx.lineWidth = 3;
+  ctx.globalAlpha = 0.9;
   ctx.beginPath();
   ctx.arc(x, y, r - 1, Math.PI * 0.6, Math.PI * 1.5);
   ctx.stroke();
@@ -295,11 +357,11 @@ export function drawPlanet(ctx, planet, state) {
     text(ctx, '✓', x + r * 0.72, y - r * 0.72 + 4, { size: 10, color: '#0d0a1c', align: 'center', font: `700 10px ${FONT}` });
     ctx.restore();
   }
-  // Label: name above, never clipped — labels sit inside the 16 px margin
-  // because planets never spawn within 60 px of the edge.
-  const labelY = y - r - 8;
-  text(ctx, planet.name, x, labelY, { size: 11, color: planet.scanned ? PALETTE.hudTeal : PALETTE.hudText, align: 'center', font: `700 11px ${FONT_MONO}`, shadow: true });
-  text(ctx, planet.kind.toUpperCase(), x, labelY + 11, { size: 8, color: PALETTE.hudMuted, align: 'center', font: `600 8px ${FONT_MONO}`, shadow: true });
+  // Label through the registry: the top cluster (442e, HELIX-1, the
+  // anomaly, the depot) can no longer stack text on text.
+  const labelTop = claimLabel(ctx, planet.name, x, y - r - 22, { size: 11, height: 32, font: `700 11px ${FONT_MONO}` });
+  text(ctx, planet.name, x, labelTop + 11, { size: 11, color: planet.scanned ? PALETTE.hudTeal : PALETTE.hudText, align: 'center', font: `700 11px ${FONT_MONO}`, shadow: true });
+  text(ctx, planet.kind.toUpperCase(), x, labelTop + 22, { size: 8, color: PALETTE.hudMuted, align: 'center', font: `600 8px ${FONT_MONO}`, shadow: true });
 }
 
 export function lighten(hex, amount) {
@@ -318,9 +380,9 @@ export function darken(hex, amount) {
   return `rgb(${r},${g},${b})`;
 }
 
-/** The ship: a 64 px hull, impossible to miss (Fase 1 fix #4). Drawn as a
- *  survey frigate — long hull, swept wings, bridge dome, engine glow and a
- *  fading trail. Rotates to its velocity heading. */
+/** The ship: a 128 px hull, impossible to miss (v2: twice the v1 hero).
+ *  A survey frigate — long hull, swept wings, bridge dome, engine glow and
+ *  a long fading trail. Rotates to its velocity heading. */
 export function drawShip(ctx, state) {
   const ship = state.ship;
   // Trail: fading gold line behind the ship.
@@ -330,7 +392,7 @@ export function drawShip(ctx, state) {
       ctx.save();
       ctx.globalAlpha = a * 0.5;
       ctx.strokeStyle = PALETTE.trail;
-      ctx.lineWidth = 1 + a * 3;
+      ctx.lineWidth = 1 + a * 6;
       ctx.beginPath();
       ctx.moveTo(ship.trail[i - 1].x, ship.trail[i - 1].y);
       ctx.lineTo(ship.trail[i].x, ship.trail[i].y);
@@ -340,12 +402,12 @@ export function drawShip(ctx, state) {
   }
   const pulse = 0.6 + 0.4 * Math.sin(state.simTime * 6);
   // Engine glow.
-  const glow = ctx.createRadialGradient(ship.x, ship.y, 4, ship.x, ship.y, 46);
+  const glow = ctx.createRadialGradient(ship.x, ship.y, 8, ship.x, ship.y, 92);
   glow.addColorStop(0, `rgba(255, 179, 107, ${0.35 + 0.2 * pulse})`);
   glow.addColorStop(1, 'rgba(255, 179, 107, 0)');
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(ship.x, ship.y, 46, 0, Math.PI * 2);
+  ctx.arc(ship.x, ship.y, 92, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.save();
@@ -356,55 +418,55 @@ export function drawShip(ctx, state) {
   ctx.strokeStyle = '#8a7a5a';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(34, 0);
-  ctx.lineTo(12, -11);
-  ctx.lineTo(-22, -13);
-  ctx.lineTo(-30, -6);
-  ctx.lineTo(-30, 6);
-  ctx.lineTo(-22, 13);
-  ctx.lineTo(12, 11);
+  ctx.moveTo(68, 0);
+  ctx.lineTo(24, -22);
+  ctx.lineTo(-44, -26);
+  ctx.lineTo(-60, -12);
+  ctx.lineTo(-60, 12);
+  ctx.lineTo(-44, 26);
+  ctx.lineTo(24, 22);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
   // Wings.
   ctx.fillStyle = '#c9b896';
   ctx.beginPath();
-  ctx.moveTo(-6, -11);
-  ctx.lineTo(-26, -26);
-  ctx.lineTo(-30, -22);
-  ctx.lineTo(-16, -9);
+  ctx.moveTo(-12, -22);
+  ctx.lineTo(-52, -52);
+  ctx.lineTo(-60, -44);
+  ctx.lineTo(-32, -18);
   ctx.closePath();
   ctx.fill();
   ctx.beginPath();
-  ctx.moveTo(-6, 11);
-  ctx.lineTo(-26, 26);
-  ctx.lineTo(-30, 22);
-  ctx.lineTo(-16, 9);
+  ctx.moveTo(-12, 22);
+  ctx.lineTo(-52, 52);
+  ctx.lineTo(-60, 44);
+  ctx.lineTo(-32, 18);
   ctx.closePath();
   ctx.fill();
   // Bridge dome.
   ctx.fillStyle = '#7fe3d0';
   ctx.beginPath();
-  ctx.arc(14, 0, 6, 0, Math.PI * 2);
+  ctx.arc(28, 0, 12, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = '#2a4a44';
   ctx.lineWidth = 1;
   ctx.stroke();
   // Accent stripe.
   ctx.fillStyle = PALETTE.shipAccent;
-  ctx.fillRect(-20, -2, 34, 4);
+  ctx.fillRect(-40, -4, 68, 8);
   // Engine flame when thrusting.
   if (ship.thrusting) {
-    const fl = 16 + pulse * 12;
-    const flame = ctx.createLinearGradient(-30, 0, -30 - fl, 0);
+    const fl = 34 + pulse * 26;
+    const flame = ctx.createLinearGradient(-60, 0, -60 - fl, 0);
     flame.addColorStop(0, 'rgba(255, 220, 140, 0.95)');
     flame.addColorStop(0.5, 'rgba(255, 154, 61, 0.8)');
     flame.addColorStop(1, 'rgba(255, 94, 122, 0)');
     ctx.fillStyle = flame;
     ctx.beginPath();
-    ctx.moveTo(-30, -6);
-    ctx.lineTo(-30 - fl, 0);
-    ctx.lineTo(-30, 6);
+    ctx.moveTo(-60, -12);
+    ctx.lineTo(-60 - fl, 0);
+    ctx.lineTo(-60, 12);
     ctx.closePath();
     ctx.fill();
   }
@@ -420,14 +482,14 @@ export function drawShip(ctx, state) {
     ctx.lineWidth = 2;
     ctx.globalAlpha = 0.9;
     ctx.beginPath();
-    ctx.arc(ship.x, ship.y, 40 + frac * 90, 0, Math.PI * 2);
+    ctx.arc(ship.x, ship.y, 70 + frac * 140, 0, Math.PI * 2);
     ctx.stroke();
     ctx.globalAlpha = 0.35;
     ctx.beginPath();
-    ctx.arc(ship.x, ship.y, 40 + frac * 90, 0, Math.PI * 2 * frac);
+    ctx.arc(ship.x, ship.y, 70 + frac * 140, 0, Math.PI * 2 * frac);
     ctx.stroke();
     ctx.restore();
-    text(ctx, `SCANNING ${Math.round(frac * 100)}%`, ship.x, ship.y - 56, { size: 11, color: PALETTE.hudTeal, align: 'center', font: `700 11px ${FONT_MONO}`, shadow: true });
+    text(ctx, `SCANNING ${Math.round(frac * 100)}%`, ship.x, ship.y - 104, { size: 11, color: PALETTE.hudTeal, align: 'center', font: `700 11px ${FONT_MONO}`, shadow: true });
   }
   // Mining beam.
   if (state.mining.active) {
@@ -442,8 +504,8 @@ export function drawShip(ctx, state) {
     ctx.stroke();
     ctx.restore();
   }
-  // Ship label.
-  text(ctx, 'ISV AURORA', ship.x, ship.y + 44, { size: 10, color: PALETTE.hudGold, align: 'center', font: `700 10px ${FONT_MONO}`, shadow: true });
+  // Ship label, through the registry so it never sits on a planet label.
+  placeLabel(ctx, 'ISV AURORA', ship.x, ship.y + 76, { size: 11, color: PALETTE.hudGold, font: `700 11px ${FONT_MONO}`, shadow: true });
 }
 
 /** The dashed route from the ship to the active objective, with a distance
@@ -477,7 +539,7 @@ export function drawRoute(ctx, state) {
   ctx.restore();
   const mx = (ship.x + target.x) / 2;
   const my = (ship.y + target.y) / 2 - 12;
-  text(ctx, `${target.label} · ${Math.round(dist)} KM`, mx, my, { size: 10, color: PALETTE.hudGold, align: 'center', font: `700 10px ${FONT_MONO}`, shadow: true });
+  placeLabel(ctx, `${target.label} · ${Math.round(dist)} KM`, mx, my, { size: 10, color: PALETTE.hudGold, font: `700 10px ${FONT_MONO}`, shadow: true });
 }
 
 /** Where the route points: the current mission's target, else the nearest
@@ -542,16 +604,25 @@ export function drawAnomalies(ctx, state) {
     ctx.restore();
     const label = a.scanned ? `${a.name} ✓` : a.name;
     // Dark pill behind the name: A-02 'MIRROR' sits on the bright limb of
-    // 442e, and bare violet text on an ice-blue disc is unreadable.
+    // 442e, and bare violet text on an ice-blue disc is unreadable. The
+    // pill's position is claimed through the registry, so it can no longer
+    // land on the depot label or a planet label.
+    const pillTop = claimLabel(ctx, label, a.x, a.y - r - 24, { size: 10, font: `700 10px ${FONT_MONO}` });
     ctx.save();
     ctx.font = `700 10px ${FONT_MONO}`;
     const lw = ctx.measureText(label).width;
-    rr(ctx, a.x - lw / 2 - 7, a.y - r - 22, lw + 14, 17, 8);
+    rr(ctx, a.x - lw / 2 - 7, pillTop, lw + 14, 17, 8);
     ctx.fillStyle = 'rgba(10, 6, 24, 0.78)';
     ctx.fill();
     ctx.restore();
-    text(ctx, label, a.x, a.y - r - 10, { size: 10, color: a.scanned ? PALETTE.hudTeal : '#d9a0ff', align: 'center', font: `700 10px ${FONT_MONO}`, shadow: true });
-    text(ctx, a.kind.toUpperCase(), a.x, a.y + r + 14, { size: 8, color: PALETTE.hudMuted, align: 'center', font: `600 8px ${FONT_MONO}`, shadow: true });
+    text(ctx, label, a.x, pillTop + 12, { size: 10, color: a.scanned ? PALETTE.hudTeal : '#d9a0ff', align: 'center', font: `700 10px ${FONT_MONO}`, shadow: true });
+    // Kind line below the beacon — unless a planet disc covers that spot
+    // (A-03 sits on 442f's limb), in which case it goes above the pill.
+    let kindY = a.y + r + 6;
+    for (const pl of state.planets) {
+      if (Math.hypot(a.x - pl.x, kindY + 4 - pl.y) < pl.radius + 8) { kindY = a.y - r - 40; break; }
+    }
+    placeLabel(ctx, a.kind.toUpperCase(), a.x, kindY, { size: 8, color: PALETTE.hudMuted, font: `600 8px ${FONT_MONO}`, shadow: true });
   }
 }
 
@@ -580,14 +651,24 @@ export function drawMoons(ctx, state) {
     // planet's own label. Push it 30 px higher when the two rows collide.
     let labelY = m.y - m.radius - 6;
     const parent = state.planets.find((p) => p.id === m.parent);
-    if (parent && Math.abs(m.x - parent.x) < 110 && Math.abs(labelY - (parent.y - parent.radius - 8)) < 24) {
+    // A moon hanging left of its parent (Luna-9 off 442c) gets its label
+    // BELOW it: above, it collides with the parent's own label and the
+    // registry shoves it 80 px away from the moon it names.
+    const below = parent && m.x < parent.x - 20;
+    if (!below && parent && Math.abs(m.x - parent.x) < 110 && Math.abs(labelY - (parent.y - parent.radius - 8)) < 24) {
       labelY -= 30;
     }
-    text(ctx, m.name, m.x, labelY, { size: 9, color: m.kind === 'depot' ? PALETTE.hudGreen : PALETTE.hudText, align: 'center', font: `700 9px ${FONT_MONO}`, shadow: true });
+    if (below) {
+      placeLabel(ctx, m.name, m.x, m.y + m.radius + 2, { size: 9, color: m.kind === 'depot' ? PALETTE.hudGreen : PALETTE.hudText, font: `700 9px ${FONT_MONO}`, shadow: true });
+    } else {
+      placeLabel(ctx, m.name, m.x, labelY - 9, { size: 9, color: m.kind === 'depot' ? PALETTE.hudGreen : PALETTE.hudText, font: `700 9px ${FONT_MONO}`, shadow: true });
+    }
   }
-  // Drift Market: a free-floating station in the ring shadow.
-  const dx = 1090;
-  const dy = 190;
+  // Drift Market: a free-floating station in the ring shadow. It sits
+  // in the open at (990, 175) — the old spot (1090, 190) hid behind the
+  // resource panel and ghosted through it.
+  const dx = 960;
+  const dy = 175;
   ctx.save();
   ctx.fillStyle = '#e8b06a';
   ctx.fillRect(dx - 14, dy - 6, 28, 12);
@@ -599,7 +680,7 @@ export function drawMoons(ctx, state) {
   ctx.arc(dx, dy, 22, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
-  text(ctx, 'DRIFT MARKET', dx, dy - 28, { size: 9, color: PALETTE.hudGold, align: 'center', font: `700 9px ${FONT_MONO}`, shadow: true });
+  placeLabel(ctx, 'DRIFT MARKET', dx, dy - 38, { size: 9, color: PALETTE.hudGold, font: `700 9px ${FONT_MONO}`, shadow: true });
   // Lifepod beacon.
   if (!state.lifepod.rescued) {
     const pulse = simPulse(state.simTime, 1.2, 0.3);
@@ -613,7 +694,7 @@ export function drawMoons(ctx, state) {
     ctx.arc(state.lifepod.x, state.lifepod.y, 12 + pulse * 6, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
-    text(ctx, 'LIFEPOD SOS', state.lifepod.x, state.lifepod.y - 22, { size: 9, color: PALETTE.hudGold, align: 'center', font: `700 9px ${FONT_MONO}`, shadow: true });
+    placeLabel(ctx, 'LIFEPOD SOS', state.lifepod.x, state.lifepod.y - 32, { size: 9, color: PALETTE.hudGold, font: `700 9px ${FONT_MONO}`, shadow: true });
   }
 }
 
@@ -624,9 +705,9 @@ export function drawSectorLabels(ctx, state) {
     const x = 640 + Math.cos(a) * 600;
     const y = 400 + Math.sin(a) * 0.78 * 600;
     const visited = state.sectorsSurveyed.includes(SECTORS[i].id);
-    text(ctx, `SECTOR ${i + 1}${visited ? ' ✓' : ''}`, clamp(x, 70, 1210), clamp(y, 24, 776), {
+    placeLabel(ctx, `SECTOR ${i + 1}${visited ? ' ✓' : ''}`, clamp(x, 70, 1210), clamp(y, 24, 776), {
       size: 9, color: visited ? PALETTE.hudTeal : 'rgba(244, 234, 210, 0.45)',
-      align: 'center', font: `700 9px ${FONT_MONO}`,
+      font: `700 9px ${FONT_MONO}`,
     });
   }
 }
@@ -634,6 +715,7 @@ export function drawSectorLabels(ctx, state) {
 /** The full star-map scene: nebula, stars, orbits, planets, anomalies,
  *  ship, moons, sectors. This is shot 1. */
 export function drawStarMap(ctx, state) {
+  resetLabels();
   drawNebula(ctx, state);
   drawStars(ctx, state);
   drawOrbits(ctx, state);
@@ -644,6 +726,8 @@ export function drawStarMap(ctx, state) {
   drawSectorLabels(ctx, state);
   drawComets(ctx, state);
   drawHazards(ctx, state);
+  drawDerelicts(ctx, state);
+  drawRivals(ctx, state);
   drawShip(ctx, state);
   if (state.particles) drawParticles(ctx, state.particles);
 }
@@ -766,5 +850,107 @@ export function drawComets(ctx, state) {
     ctx.beginPath();
     ctx.arc(x, y, 3.5, 0, Math.PI * 2);
     ctx.fill();
+  }
+}
+
+/** v2 — the rival surveyors, visible on the map: small coloured hulls
+ *  with engine glints and name labels, flying their seeded routes. */
+export function drawRivals(ctx, state) {
+  if (!state.rivals) return;
+  for (const r of state.rivals) {
+    // Fading dots behind the rival: its trail, without storing one.
+    for (let i = 1; i <= 4; i += 1) {
+      const bx = r.x - Math.cos(r.angle) * i * 16;
+      const by = r.y - Math.sin(r.angle) * i * 16;
+      ctx.save();
+      ctx.globalAlpha = 0.55 - i * 0.11;
+      ctx.fillStyle = r.color;
+      ctx.beginPath();
+      ctx.arc(bx, by, 3.5 - i * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.translate(r.x, r.y);
+    ctx.rotate(r.angle);
+    ctx.fillStyle = '#e8e2d0';
+    ctx.strokeStyle = r.color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(20, 0);
+    ctx.lineTo(4, -8);
+    ctx.lineTo(-14, -9);
+    ctx.lineTo(-18, 0);
+    ctx.lineTo(-14, 9);
+    ctx.lineTo(4, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = r.color;
+    ctx.fillRect(-12, -2, 18, 4);
+    const pulse = 0.6 + 0.4 * Math.sin(state.simTime * 6 + r.base);
+    ctx.fillStyle = `rgba(255, 220, 140, ${0.7 * pulse})`;
+    ctx.beginPath();
+    ctx.moveTo(-18, -4);
+    ctx.lineTo(-18 - 10 - pulse * 8, 0);
+    ctx.lineTo(-18, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    placeLabel(ctx, r.ship, r.x, r.y + 32, { size: 9, color: r.color, font: `700 9px ${FONT_MONO}`, shadow: true });
+  }
+}
+
+/** v2 — the derelict wrecks on the map: broken hulls with a blinking
+ *  amber beacon and a dashed hazard ring. Scanned wrecks show a tick. */
+export function drawDerelicts(ctx, state) {
+  if (!state.derelicts) return;
+  for (const d of state.derelicts) {
+    if (d.surface) continue;
+    const blink = simPulse(state.simTime, 1.4, d.value) > 0.5;
+    ctx.save();
+    ctx.translate(d.x, d.y);
+    ctx.rotate(0.5);
+    ctx.fillStyle = '#8a7a68';
+    ctx.strokeStyle = '#d8d2c0';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(26, -6);
+    ctx.lineTo(-8, -10);
+    ctx.lineTo(-22, -4);
+    ctx.lineTo(-22, 4);
+    ctx.lineTo(-8, 10);
+    ctx.lineTo(26, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Sheared-off bow, drifting a little apart.
+    ctx.beginPath();
+    ctx.moveTo(34, -4);
+    ctx.lineTo(46, -8);
+    ctx.lineTo(52, 2);
+    ctx.lineTo(40, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.strokeStyle = d.salvaged ? PALETTE.hudTeal : '#ffb36b';
+    ctx.setLineDash([4, 5]);
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, 34, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = blink ? '#ff6b5e' : '#7a2a20';
+    ctx.beginPath();
+    ctx.arc(d.x, d.y - 18, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    placeLabel(ctx, d.salvaged ? `${d.name} ✓ SALVAGED` : d.name, d.x, d.y + 40, {
+      size: 9, color: d.salvaged ? PALETTE.hudTeal : '#ffb36b',
+      font: `700 9px ${FONT_MONO}`, shadow: true,
+    });
+    placeLabel(ctx, d.salvaged ? '' : 'DERELICT · SALVAGEABLE', d.x, d.y + 54, {
+      size: 8, color: PALETTE.hudMuted, font: `600 8px ${FONT_MONO}`, shadow: true,
+    });
   }
 }

@@ -35,6 +35,7 @@ export function attachInput(input, canvas, hooks) {
     if (keyIn(KEYS.scan, key) && !event.repeat) input.pressed.push('scan');
     if (keyIn(KEYS.dock, key) && !event.repeat) input.pressed.push('dock');
     if (keyIn(KEYS.jump, key) && !event.repeat) input.pressed.push('jump');
+    if (keyIn(KEYS.salvage, key) && !event.repeat) input.pressed.push('salvage');
     if (keyIn(KEYS.decide1, key) && !event.repeat) input.pressed.push('decide1');
     if (keyIn(KEYS.decide2, key) && !event.repeat) input.pressed.push('decide2');
     if (keyIn(KEYS.viewMap, key) && !event.repeat) input.pressed.push('cycleView');
@@ -111,9 +112,9 @@ export function drainClick(input) {
 
 /** The one-line control card every view shows at the bottom. */
 export const CONTROL_LINES = {
-  map: 'ARROWS/WASD thrust · E scan · X mine · F dock · J jump · C chart · M view · P pause · H mute',
+  map: 'ARROWS/WASD thrust · E scan · X mine · F dock · V salvage · J jump · C chart · M view · P pause · H mute',
   orbit: '1 BURN 120 Δv · 2 SLINGSHOT · M view · P pause',
-  surface: 'A/D drive rover · X hold to drill · M view · P pause',
+  surface: 'A/D drive rover · X hold to drill · V salvage wreck · M view · P pause',
   refit: 'CLICK a refit to buy · M back to map · 1-4 switch trees',
   end: 'R restart expedition · M back to map',
   title: 'ENTER launch · M skip tutorial',
@@ -128,6 +129,7 @@ export const BINDINGS = [
   { action: 'Mine', keys: 'X (hold)', help: 'Mine near a planet or in the belt.' },
   { action: 'Dock', keys: 'F', help: 'Dock at a depot in range: sell, refuel, repair.' },
   { action: 'Jump', keys: 'J', help: 'Jump to the next sector. Costs fuel and 9 seconds.' },
+  { action: 'Salvage', keys: 'V', help: 'Salvage a scanned derelict in range. Pays credits and xenocrystal; may cost hull.' },
   { action: 'Burn', keys: '1', help: 'Orbital insertion: burn 120 delta-v. Fast, certain, costly.' },
   { action: 'Slingshot', keys: '2', help: 'Orbital insertion: ride gravity. Cheap, slow, +150 score.' },
   { action: 'Cycle view', keys: 'M', help: 'Star map, orbit, surface, refit, sector chart.' },

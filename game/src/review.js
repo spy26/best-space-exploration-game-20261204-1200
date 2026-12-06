@@ -42,7 +42,9 @@ export function bestDecisions(state) {
   else if (state.stats.slingshots >= 2) out.push('Flew slingshots instead of burns — the fuel saved bought the survey time.');
   if (state.decoded) out.push('Decoded the 47-second signal. Coordinates, and a warning.');
   if (state.stats.refits >= 10) out.push(`Installed ${state.stats.refits} refits — credits became speed, shields, and answers.`);
-  if (state.missionsDone >= 10) out.push(`Finished ${state.missionsDone}/12 missions — the campaign, nearly whole.`);
+  if (state.missionsDone >= 10) out.push(`Finished ${state.missionsDone}/15 missions — the campaign, nearly whole.`);
+  if (state.stats.salvaged >= 3) out.push('Salvaged all three derelicts — every black box came home.');
+  if (state.racePosition === 1) out.push('Won the survey race — Kestrel finished behind the Aurora.');
   while (out.length < 3) out.push('Kept flying. The arm rewards persistence more than perfection.');
   return out.slice(0, 3);
 }
@@ -97,7 +99,8 @@ export function compareWithBest(state, bestScore) {
 /** Grade breakdown: the score, split into its parts, for the end screen. */
 export function gradeBreakdown(state) {
   const parts = [
-    { label: 'Missions', value: state.missionsDone * 800, max: 9600 },
+    { label: 'Missions', value: state.missionsDone * 800, max: 12000 },
+    { label: 'Salvage', value: state.stats.salvaged * 650, max: 1950 },
     { label: 'Surveys', value: state.stats.planetsSurveyed * 500, max: 3000 },
     { label: 'Anomalies', value: state.stats.anomaliesScanned * 800, max: 2400 },
     { label: 'Mining', value: state.stats.mined * 6, max: 3000 },

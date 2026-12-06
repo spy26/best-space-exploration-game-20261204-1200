@@ -23,6 +23,7 @@ export function drawSurface(ctx, state) {
   drawRover(ctx, state);
   if (state.particles) drawParticles(ctx, state.particles);
   drawSurfaceHud(ctx, state);
+  drawSalvageCard(ctx, state);
   drawSurfaceLogStrip(ctx, state);
 }
 
@@ -63,7 +64,7 @@ export function drawDuskSky(ctx, state) {
   }
   // Thin cloud bands.
   ctx.save();
-  ctx.globalAlpha = 0.16;
+  ctx.globalAlpha = 0.08;
   ctx.fillStyle = '#ffb36b';
   for (let i = 0; i < 4; i += 1) {
     const y = 90 + i * 62;
@@ -259,13 +260,15 @@ export function drawDustStorm(ctx, state) {
   g.addColorStop(1, 'rgba(160, 90, 40, 0)');
   ctx.fillStyle = g;
   ctx.fillRect(x, 120, 320, 590);
-  // Ragged edge.
-  ctx.fillStyle = 'rgba(200, 120, 50, 0.5)';
+  // Ragged edge: big, soft, uneven puffs at varied depths — a wall,
+  // not a beaded column.
+  ctx.fillStyle = 'rgba(200, 120, 50, 0.28)';
   for (let i = 0; i < 12; i += 1) {
     const y = 140 + i * 46;
-    const w = 20 + ((i * 37) % 40);
+    const w = 30 + ((i * 37) % 30);
+    const ox = Math.sin(i * 2.3) * 34;
     ctx.beginPath();
-    ctx.ellipse(x + w / 2, y, w, 22, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + w / 2 + ox, y, w, 22 + ((i * 13) % 16), 0, 0, Math.PI * 2);
     ctx.fill();
   }
   text(ctx, 'DUST WALL', x + 60, 160, { size: 11, color: '#ffd27a', align: 'center', font: `700 11px ${FONT_MONO}`, shadow: true });
@@ -389,6 +392,26 @@ export function drawSurfaceLogStrip(ctx, state) {
   text(ctx, 'M view · P pause', FIELD.width - MARGIN - 2, y + 20, { size: 10, color: PALETTE.hudMuted, align: 'right', font: `600 10px ${FONT_MONO}` });
 }
 
+/** v2 — the derelict salvage card, top-right of the surface view: the
+ *  lander wreck's scan state, its reward, its risk, and the key to take
+ *  it. The surface shot shows the second system, not just the rover. */
+export function drawSalvageCard(ctx, state) {
+  const d = state.derelicts ? state.derelicts.find((x) => x.id === 'der3') : null;
+  if (!d) return;
+  const x = FIELD.width - MARGIN - 324;
+  const y = MARGIN + 68;
+  const w = 324;
+  const h = 118;
+  panel(ctx, x, y, w, h, { edge: PALETTE.hudEdgeBright, edgeWidth: 2, topBar: PALETTE.hudGold });
+  text(ctx, 'DERELICT — LANDER WRECK 2079', x + 14, y + 24, { size: 11, color: PALETTE.hudGold, font: `700 11px ${FONT_MONO}` });
+  text(ctx, d.salvaged ? 'SALVAGED ✓ — BLACK BOX RECOVERED' : d.scanned ? 'SCANNED — SALVAGE READY' : 'UNSCANNED — DRIVE CLOSE & SCAN [E]', x + 14, y + 46, {
+    size: 11, color: d.salvaged ? PALETTE.hudGreen : d.scanned ? PALETTE.hudTeal : PALETTE.hudText, font: `700 11px ${FONT}`,
+  });
+  text(ctx, `+${d.value} PTS · +${d.reward.credits} CR · +${d.reward.xenocrystal} XENOCRYSTAL`, x + 14, y + 68, { size: 11, color: PALETTE.hudGold, font: `700 11px ${FONT_MONO}` });
+  text(ctx, d.risk, x + 14, y + 88, { size: 10, color: PALETTE.hudOrange, font: `600 10px ${FONT}` });
+  text(ctx, d.salvaged ? 'LOGGED — MISSION 13 PROGRESS' : 'PRESS V TO SALVAGE WHEN CLOSE', x + 14, y + 106, { size: 10, color: PALETTE.hudMuted, font: `700 10px ${FONT_MONO}` });
+}
+
 /** Surface details: scattered rocks, old bones of a lander, and the
  *  survey flags marking drilled ground. The plain is not empty. */
 export function drawSurfaceDetails(ctx, state) {
@@ -402,7 +425,18 @@ export function drawSurfaceDetails(ctx, state) {
     ctx.ellipse(x, y, size, size * 0.6, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  // The bones of an old lander, half-buried at the left.
+  // The bones of an old lander, half-buried at the left — v2: a real
+  // salvage site, bigger, with a blinking beacon and a hazard ring.
+  const wreck = state.derelicts ? state.derelicts.find((x) => x.id === 'der3') : null;
+  const wreckBlink = simPulse(state.simTime, 1.4, 0.2) > 0.5;
+  ctx.save();
+  ctx.strokeStyle = wreck && wreck.salvaged ? PALETTE.hudTeal : '#ffb36b';
+  ctx.setLineDash([4, 5]);
+  ctx.beginPath();
+  ctx.arc(150, 660, 72, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
   ctx.save();
   ctx.translate(150, 660);
   ctx.rotate(0.12);
@@ -416,8 +450,39 @@ export function drawSurfaceDetails(ctx, state) {
   ctx.moveTo(20, -8);
   ctx.lineTo(44, -34);
   ctx.stroke();
+  ctx.fillStyle = wreckBlink ? '#ff6b5e' : '#7a2a20';
+  ctx.beginPath();
+  ctx.arc(44, -38, 5, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
-  text(ctx, 'LANDER WRECK — 2079', 150, 700, { size: 9, color: PALETTE.hudMuted, align: 'center', font: `600 9px ${FONT_MONO}` });
+  text(ctx, wreck && wreck.salvaged ? 'LANDER WRECK — 2079 ✓ SALVAGED' : 'LANDER WRECK — 2079 · DERELICT', 150, 700, { size: 9, color: PALETTE.hudGold, align: 'center', font: `700 9px ${FONT_MONO}` });
+  // Rival rover: RSV Kestrel's machine, high on the far mesa — above
+  // every crystal label and clear of MULE-2's path and the outpost pad.
+  ctx.save();
+  ctx.translate(1180, 530);
+  ctx.fillStyle = '#7fe3d0';
+  ctx.fillRect(-30, -14, 60, 12);
+  ctx.fillStyle = '#1e1a16';
+  ctx.beginPath();
+  ctx.arc(-18, 0, 8, 0, Math.PI * 2);
+  ctx.arc(0, 0, 8, 0, Math.PI * 2);
+  ctx.arc(18, 0, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#7fe3d0';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(24, -14);
+  ctx.lineTo(24, -34);
+  ctx.stroke();
+  ctx.fillStyle = '#7fe3d0';
+  ctx.beginPath();
+  ctx.moveTo(24, -34);
+  ctx.lineTo(40, -30);
+  ctx.lineTo(24, -26);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  text(ctx, 'RSV KESTREL ROVER', 1180, 556, { size: 9, color: '#7fe3d0', align: 'center', font: `700 9px ${FONT_MONO}` });
   // Survey flags where crystals were drilled.
   for (const c of state.crystals) {
     if (!c.mined) continue;

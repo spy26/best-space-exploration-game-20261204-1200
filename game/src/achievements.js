@@ -106,7 +106,7 @@ export function progressionSummary(state) {
     missionsDone: state.missionsDone,
     missionsTotal: 12,
     completion: Math.round(
-      (state.missionsDone / 12 * 0.5
+      (state.missionsDone / 15 * 0.5
         + state.planets.filter((p) => p.scanned).length / 6 * 0.2
         + state.anomalies.filter((a) => a.scanned).length / 3 * 0.15
         + earned / FEATS.length * 0.15) * 100,
@@ -128,13 +128,13 @@ export function medalLine(state) {
 /** Expedition challenges: optional goals beyond the campaign, each with
  *  progress and a credit payout. They give a second playthrough its shape. */
 export const CHALLENGES = [
-  { id: 'c01', name: 'SPEED RUNNER', desc: 'Finish the campaign in under 3:30 mission time', reward: 1500, check: (state) => state.won && state.missionTime < 210 ? 1 : Math.min(1, state.missionsDone / 12) },
+  { id: 'c01', name: 'SPEED RUNNER', desc: 'Finish the campaign in under 3:30 mission time', reward: 1500, check: (state) => state.won && state.missionTime < 210 ? 1 : Math.min(1, state.missionsDone / 15) },
   { id: 'c02', name: 'PACIFIST PILOT', desc: 'Finish with hull above 80% — never touch a rock', reward: 1200, check: (state) => state.ship.hull >= 80 ? 1 : state.ship.hull / 100 },
   { id: 'c03', name: 'FULL HOLD', desc: 'Fill the cargo hold completely, once', reward: 900, check: (state) => Math.min(1, (state.cargo.titanium + state.cargo.helium3 + state.cargo.waterIce + state.cargo.silicate + state.cargo.xenocrystal) / 480) },
   { id: 'c04', name: 'MARKET WIZARD', desc: 'Earn 5,000 CR total profit across trades', reward: 1800, check: (state) => Math.min(1, state.stats.profit / 5000) },
   { id: 'c05', name: 'DEEP SURVEYOR', desc: 'Survey all 6 planets and scan all 3 anomalies', reward: 2000, check: (state) => (state.stats.planetsSurveyed + state.stats.anomaliesScanned) / 9 },
   { id: 'c06', name: 'STORM CHASER', desc: 'Finish a mission after the storm front arrives', reward: 1500, check: (state) => state.stormPhase === 'arrived' && state.missionsDone > 0 ? 1 : 0 },
-  { id: 'c07', name: 'FRUGAL FLYER', desc: 'Finish the campaign having docked 3 times or fewer', reward: 1400, check: (state) => state.won && state.stats.trades <= 3 ? 1 : Math.min(1, state.missionsDone / 12) },
+  { id: 'c07', name: 'FRUGAL FLYER', desc: 'Finish the campaign having docked 3 times or fewer', reward: 1400, check: (state) => state.won && state.stats.trades <= 3 ? 1 : Math.min(1, state.missionsDone / 15) },
   { id: 'c08', name: 'SIGNAL MASTER', desc: 'Decode the signal with 2+ minutes on the clock', reward: 2200, check: (state) => state.decoded && state.stormIn > 120 ? 1 : state.decodeProgress / state.decodeNeeded },
 ];
 

@@ -1,4 +1,4 @@
-# KEPLER DRIFT: 7 sectors, 6 planets, 3 views, 12 missions, 40 upgrades, 9 crew feats — survey, mine and decode the 47-second signal before the storm front closes Kepler-442
+# KEPLER DRIFT: 7 sectors, 6 planets, 3 views, 15 missions, 40 upgrades, 9 crew feats, 3 rivals, 3 derelicts — survey, mine, salvage and decode the 47-second signal before the storm front closes Kepler-442
 
 [![Make the best space exploration game](https://make.fun/badge/best-space-exploration-game-20261204-1200.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
 [![Rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/spy26/best-space-exploration-game-20261204-1200/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
@@ -12,7 +12,7 @@ You are the captain of **ISV Aurora**, the last survey ship in the Helix Arm. Ch
 
 Three views of one expedition, one clock, one economy:
 
-- **Star map** — fly between six planets, the asteroid belt, three anomalies, and a lifepod in distress. Thrust, scan, mine, dock, jump.
+- **Star map** — fly between six planets, the asteroid belt, three anomalies, two derelicts, three rival ships, and a lifepod in distress. Thrust, scan, mine, dock, jump, salvage.
 - **Orbit** — insertion at the ringed giant. Your call, dead centre: **BURN 120 Δv** or **SLINGSHOT**.
 - **Surface** — land the rover MULE-2 on Kepler-442d and Kepler-442e, drill crystal fields under a dusk sky while the dust wall rolls in.
 - **Refit + sector chart** — 40 upgrades in four trees, depot price board, galactic codex, feats, and the route planner.
@@ -21,7 +21,8 @@ Three views of one expedition, one clock, one economy:
 
 - **Exploration + navigation** — fuel and time make every route a decision; the storm clock never stops.
 - **Mining + economy** — five resources, three depots with different prices, market events every 75 seconds, a trade ledger.
-- **Missions + decisions** — a 12-mission campaign with a distinct objective each, named crew radio, and decisions that change the ending.
+- **Missions + decisions** — a 15-mission campaign with a distinct objective each, named crew radio, and decisions that change the ending.
+- **Survey race + salvage** — three rival surveyors (RSV Kestrel, Lumen, Corrie) fly the same arm on the same clock with live standings; three derelict wrecks can be scanned and salvaged for credits and xenocrystal, at hull risk.
 - **Progression** — score, credits, rank (Ensign → Admiral of Kepler), 9 crew feats, 8 challenges, and a post-run review with a letter grade.
 - **Audio** — procedural WebAudio: ambient drone, a 72 BPM step sequencer, scan blips, mining thunks, storm alarm, decode arpeggio. No sound files.
 - **Tutorial** — mission 1 is guided (thrust, scan, mine, dock, views); the field manual (`?`) covers everything else.
@@ -44,10 +45,10 @@ Three views of one expedition, one clock, one economy:
 
 The first screenshot is dense mid-action play on the star map — never a title screen. All four are real renders of the game's own code, staged by an autopilot playing the real rules from a fixed seed (`?shot=play|orbit|surface|end&seed=20261204`).
 
-1. `1-play.jpg` — star map, mid-action: ship en route, 6 planets, belt, anomalies, full HUD, discovery log.
-2. `2-orbit.jpg` — orbital insertion: ringed giant, BURN vs SLINGSHOT, five gauges, storm clock.
-3. `3-surface.jpg` — surface ops: rover drilling crystals, Helix-1 outpost, dust wall, O2 and suit bars.
-4. `4-end.jpg` — decoded signal, expedition statistics, feats, final log, grade.
+1. `1-play.jpg` — star map, mid-action: hero ship en route, derelict event card, rival race standings, 6 planets, belt, anomalies, full HUD, discovery log.
+2. `2-orbit.jpg` — orbital insertion: ringed giant, BURN vs SLINGSHOT, race ticker, rival standings, five gauges, storm clock.
+3. `3-surface.jpg` — surface ops: rover drilling crystals, derelict salvage card, rival rover, Helix-1 outpost, dust wall, O2 and suit bars.
+4. `4-end.jpg` — decoded signal, race standings, salvage count, expedition statistics, feats, final log, grade.
 
 ## Play it
 

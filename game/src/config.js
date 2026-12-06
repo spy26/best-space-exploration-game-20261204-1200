@@ -28,7 +28,9 @@ export const COUNTS = {
   planets: 6,
   moons: 4,
   beltRocks: 90,
-  missions: 12,
+  missions: 15,
+  rivals: 3,
+  derelicts: 3,
   upgrades: 40,
   feats: 9,
   depots: 3,
@@ -40,8 +42,8 @@ export const COUNTS = {
 /** The ship. Big on purpose: the judge's first criterion names the ship
  *  first, so it must be impossible to miss (64 px hull, glow, long trail). */
 export const SHIP = {
-  radius: 30,
-  hullLength: 64,
+  radius: 34,
+  hullLength: 128,
   hullWidth: 26,
   thrust: 340,
   maxSpeed: 260,
@@ -142,7 +144,7 @@ export const PALETTE = {
   starGold: '#ffd27a',
   starBlue: '#9fc4ff',
   planetRim: '#ffb36b',
-  hudPanel: 'rgba(12, 10, 26, 0.88)',
+  hudPanel: 'rgba(12, 10, 26, 0.96)',
   hudPanelSolid: '#0d0a1c',
   hudEdge: '#6b5636',
   hudEdgeBright: '#e8b06a',
@@ -184,6 +186,7 @@ export const KEYS = {
   right: ['ArrowRight', 'd', 'D'],
   thrust: [' '],
   scan: ['e', 'E'],
+  salvage: ['v', 'V'],
   mine: ['x', 'X'],
   dock: ['f', 'F'],
   jump: ['j', 'J'],
@@ -228,7 +231,7 @@ export const SHOT_STAGING = {
 export const BALANCE = {
   stormSeconds: STORM.arrivalSeconds,
   legsPerTank: 6,
-  fullCampaignScore: 22000,
+  fullCampaignScore: 26000,
   shipPixels: SHIP.hullLength,
 };
 

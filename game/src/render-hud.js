@@ -12,6 +12,7 @@ import { MISSIONS, UPGRADES, FEATS, CREW, ENDINGS, DECODED_SIGNAL } from './data
 import { GAME_VERSION, FEATURE_LIST } from './version.js';
 import { loadCareer, careerLine } from './stats.js';
 import { currentMission } from './world.js';
+import { activeEvent, rivalStandings, raceTicker, ordinal } from './rivals.js';
 import { TUTORIAL_STEPS } from './tutorial.js';
 import { navigatorAdvice } from './strategy.js';
 import { clamp, formatClock, formatNumber } from './random.js';
@@ -21,6 +22,8 @@ import { drawNebula, drawStars, panel, text, bar } from './render.js';
 export function drawHud(ctx, state) {
   drawTopBar(ctx, state);
   drawMissionPanel(ctx, state);
+  drawEventCard(ctx, state);
+  drawRivalPanel(ctx, state);
   drawResourcePanel(ctx, state);
   drawDiscoveryLog(ctx, state);
   drawRadio(ctx, state);
@@ -67,9 +70,9 @@ export function drawMissionPanel(ctx, state) {
   const y = MARGIN + 68;
   const w = 252;
   const mission = currentMission(state);
-  const h = mission ? 236 : 150;
+  const h = mission ? 260 : 150;
   panel(ctx, x, y, w, h, {});
-  text(ctx, `MISSIONS  ${state.missionsDone}/12`, x + 14, y + 22, { size: 11, color: PALETTE.hudGold, font: `700 11px ${FONT_MONO}` });
+  text(ctx, `MISSIONS  ${state.missionsDone}/15`, x + 14, y + 22, { size: 11, color: PALETTE.hudGold, font: `700 11px ${FONT_MONO}` });
   text(ctx, `SECTORS  ${state.sectorsSurveyed.length}/7`, x + w - 14, y + 22, { size: 11, color: PALETTE.hudMuted, align: 'right', font: `700 11px ${FONT_MONO}` });
   if (!mission) {
     text(ctx, 'ALL MISSIONS COMPLETE', x + 14, y + 52, { size: 13, color: PALETTE.hudGreen, font: `700 13px ${FONT}` });
@@ -79,15 +82,15 @@ export function drawMissionPanel(ctx, state) {
   text(ctx, `MISSION ${mission.n} — ${mission.title}`, x + 14, y + 48, { size: 13, color: PALETTE.hudText, font: `700 13px ${FONT}` });
   wrapText(ctx, mission.objective, x + 14, y + 66, w - 28, 15, { size: 11, color: PALETTE.hudText });
   text(ctx, `REWARD  +${mission.reward.credits} CR  ·  +${mission.reward.score} PTS`, x + 14, y + 104, { size: 10, color: PALETTE.hudGold, font: `700 10px ${FONT_MONO}` });
-  // Checklist of all 12 missions, compact, two columns.
+  // Checklist of all 15 missions, compact, two columns.
   const done = state.missionsDone;
   const cols = 2;
-  for (let i = 0; i < 12; i += 1) {
+  for (let i = 0; i < 15; i += 1) {
     const m = MISSIONS[i];
     const col = i % cols;
     const row = Math.floor(i / cols);
     const cx = x + 14 + col * 118;
-    const cy = y + 126 + row * 18;
+    const cy = y + 126 + row * 16;
     const isDone = i < done;
     const isCurrent = i === done;
     ctx.fillStyle = isDone ? PALETTE.hudGreen : isCurrent ? PALETTE.hudGold : 'rgba(244,234,210,0.25)';
@@ -99,6 +102,51 @@ export function drawMissionPanel(ctx, state) {
     }
     text(ctx, `${m.n}. ${m.title}`, cx + 10, cy, { size: 9, color: isCurrent ? PALETTE.hudText : isDone ? PALETTE.hudMuted : 'rgba(244,234,210,0.55)', font: `700 9px ${FONT}` });
   }
+}
+
+/** v2 — the big event card at the centre of the frame: the live
+ *  discovery or decision, with its reward and its choices, the way the
+ *  top entries frame a WONDER or an ARTIFACT. It sits below the tutorial
+ *  bar and above the star, so the moment — not empty space — is the
+ *  centre of shot 1. */
+export function drawEventCard(ctx, state) {
+  const ev = activeEvent(state);
+  if (!ev) return;
+  const w = 560;
+  const h = 124;
+  const x = (FIELD.width - w) / 2;
+  const y = 272;
+  panel(ctx, x, y, w, h, { edge: PALETTE.hudEdgeBright, edgeWidth: 2, topBar: PALETTE.hudGold });
+  text(ctx, `✦  ${ev.tag}`, x + 20, y + 26, { size: 11, color: PALETTE.hudGold, font: `700 11px ${FONT_MONO}` });
+  text(ctx, ev.title, x + 20, y + 54, { size: 22, color: PALETTE.hudText, font: `700 22px ${FONT}` });
+  wrapText(ctx, ev.sub, x + 20, y + 74, w - 40, 14, { size: 11, color: PALETTE.hudMuted });
+  text(ctx, ev.reward, x + 20, y + 98, { size: 12, color: PALETTE.hudGold, font: `700 12px ${FONT_MONO}` });
+  text(ctx, ev.risk, x + w - 20, y + 98, { size: 10, color: PALETTE.hudOrange, align: 'right', font: `600 10px ${FONT}` });
+  text(ctx, ev.options.join('   ·   '), x + w / 2, y + h - 10, { size: 11, color: PALETTE.hudText, align: 'center', font: `700 11px ${FONT_MONO}` });
+}
+
+/** v2 — the survey race panel, left column under the mission list: all
+ *  four standings live, with bars and the gap to the leader. */
+export function drawRivalPanel(ctx, state) {
+  const x = MARGIN;
+  const y = MARGIN + 68 + 260 + 12;
+  const w = 252;
+  const h = 196;
+  panel(ctx, x, y, w, h, { topBar: PALETTE.hudTeal });
+  text(ctx, 'SURVEY RACE', x + 14, y + 22, { size: 11, color: PALETTE.hudTeal, font: `700 11px ${FONT_MONO}` });
+  text(ctx, `YOU ${ordinal(state.racePosition || 2)} OF 4`, x + w - 14, y + 22, { size: 11, color: PALETTE.hudGold, align: 'right', font: `700 11px ${FONT_MONO}` });
+  const rows = rivalStandings(state);
+  const top = Math.max(1, rows[0].score);
+  rows.forEach((r, i) => {
+    const ry = y + 48 + i * 32;
+    text(ctx, `${i + 1}.`, x + 14, ry, { size: 12, color: r.you ? PALETTE.hudGold : PALETTE.hudMuted, font: `700 12px ${FONT_MONO}` });
+    text(ctx, r.you ? 'YOU · ISV AURORA' : r.ship, x + 34, ry, { size: 11, color: r.you ? PALETTE.hudText : PALETTE.hudMuted, font: `700 11px ${FONT}` });
+    text(ctx, `${r.score.toLocaleString('en-US')}`, x + w - 14, ry, { size: 12, color: r.color, align: 'right', font: `700 12px ${FONT_MONO}` });
+    bar(ctx, x + 34, ry + 6, w - 48, 8, r.score / top, { fill: r.color });
+  });
+  const leader = rows[0];
+  const gap = leader.you ? 0 : leader.score - Math.round(state.raceScore);
+  text(ctx, leader.you ? 'YOU LEAD — KESTREL IS HUNTING YOU' : `KESTREL LEADS BY ${gap.toLocaleString('en-US')} PTS — OUT-SURVEY HER`, x + 14, y + h - 12, { size: 9, color: PALETTE.hudOrange, font: `700 9px ${FONT_MONO}` });
 }
 
 /** Right panel: five resources with amounts and prices, ship bars, cargo. */
@@ -191,16 +239,17 @@ export function drawStatsStrip(ctx, state) {
   const h = 30;
   panel(ctx, MARGIN, y, FIELD.width - MARGIN * 2, h, {});
   const items = [
-    `${state.missionsDone}/12 MISSIONS`,
+    `${state.missionsDone}/15 MISSIONS`,
     `${state.sectorsSurveyed.length}/7 SECTORS`,
     `${state.stats.planetsSurveyed}/6 PLANETS`,
     `${state.stats.anomaliesScanned}/3 ANOMALIES`,
+    `RACE ${ordinal(state.racePosition || 2)}`,
+    `SALVAGE ${state.stats.salvaged}/3`,
     `${state.stats.refits}/40 REFITS`,
     `${state.featsEarned.length}/9 FEATS`,
     `${state.stats.trades} TRADES`,
     `+${formatNumber(state.stats.profit)} CR PROFIT`,
     `${Math.round(state.stats.distance / 1000)}K KM FLOWN`,
-    `BEST ${formatNumber(state.best)}`,
   ];
   const totalW = FIELD.width - MARGIN * 2 - 28;
   const step = totalW / items.length;
@@ -298,7 +347,7 @@ export function drawTitle(ctx, state) {
 
   text(ctx, 'MAKE.FUN  ·  BEST SPACE EXPLORATION GAME', cx, 96, { size: 12, color: PALETTE.hudGold, align: 'center', font: `700 12px ${FONT_MONO}` });
   text(ctx, 'KEPLER DRIFT', cx, 170, { size: 72, color: PALETTE.hudText, align: 'center', font: `700 72px ${FONT}`, shadow: true });
-  text(ctx, '7 sectors · 6 planets · 3 views · 12 missions · 40 upgrades · 9 crew feats', cx, 206, { size: 16, color: PALETTE.hudGold, align: 'center', font: `700 16px ${FONT_MONO}` });
+  text(ctx, '7 sectors · 6 planets · 3 views · 15 missions · 40 upgrades · 9 feats · 3 rivals · 3 derelicts', cx, 206, { size: 15, color: PALETTE.hudGold, align: 'center', font: `700 15px ${FONT_MONO}` });
   text(ctx, 'Survey, mine and decode the 47-second signal before the storm front closes Kepler-442.', cx, 232, { size: 14, color: PALETTE.hudText, align: 'center', font: `600 14px ${FONT}` });
 
   panel(ctx, cx - 260, 270, 520, 150, { topBar: PALETTE.hudGold });
@@ -399,7 +448,9 @@ export function drawEnd(ctx, state) {
   const rows = [
     ['FINAL SCORE', formatNumber(stats.score)],
     ['RANK', stats.rank],
-    ['MISSIONS', `${stats.missions}/12`],
+    ['MISSIONS', `${stats.missions}/15`],
+    ['SURVEY RACE', raceTicker(state)],
+    ['DERELICTS SALVAGED', `${state.stats.salvaged}/3`],
     ['SECTORS / PLANETS', `${stats.sectors}/7 · ${stats.planets}/6`],
     ['ANOMALIES', `${stats.anomalies}/3`],
     ['ORE MINED', `${formatNumber(stats.mined)} units`],
@@ -409,8 +460,8 @@ export function drawEnd(ctx, state) {
     ['MISSION TIME', stats.time],
   ];
   rows.forEach((row, i) => {
-    const y = 222 + i * 15;
-    if (y > 372) return;
+    const y = 218 + i * 13;
+    if (y > 376) return;
     text(ctx, row[0], 664, y, { size: 11, color: PALETTE.hudMuted, font: `700 11px ${FONT_MONO}` });
     text(ctx, row[1], FIELD.width - MARGIN - 16, y, { size: 11, color: PALETTE.hudText, align: 'right', font: `700 11px ${FONT_MONO}` });
   });
@@ -445,7 +496,7 @@ export function drawEnd(ctx, state) {
     text(ctx, review.verdict, FIELD.width / 2, 158, { size: 12, color: PALETTE.hudText, align: 'center', font: `600 12px ${FONT}` });
   }
   text(ctx, 'R restart expedition · M back to map', FIELD.width / 2, 700, { size: 12, color: PALETTE.hudMuted, align: 'center', font: `600 12px ${FONT_MONO}` });
-  text(ctx, '7 SECTORS · 12 MISSIONS · 40 UPGRADES · 9 FEATS · 1 SIGNAL', FIELD.width / 2, 724, { size: 12, color: PALETTE.hudGold, align: 'center', font: `700 12px ${FONT_MONO}` });
+  text(ctx, '7 SECTORS · 15 MISSIONS · 40 UPGRADES · 9 FEATS · 3 RIVALS · 3 DERELICTS · 1 SIGNAL', FIELD.width / 2, 724, { size: 12, color: PALETTE.hudGold, align: 'center', font: `700 12px ${FONT_MONO}` });
 }
 
 /** The tutorial bar: the current step's prompt, key, and progress dots,
@@ -484,7 +535,7 @@ export function drawPause(ctx, state) {
   ctx.fillRect(0, 0, FIELD.width, FIELD.height);
   panel(ctx, FIELD.width / 2 - 260, 300, 520, 190, { edge: PALETTE.hudEdgeBright, edgeWidth: 2, topBar: PALETTE.hudGold });
   text(ctx, 'PAUSED', FIELD.width / 2, 350, { size: 34, color: PALETTE.hudText, align: 'center', font: `700 34px ${FONT}` });
-  text(ctx, `Score ${formatNumber(state.score)} · Mission ${state.missionsDone + 1}/12 · Storm in ${formatClock(state.stormIn)}`, FIELD.width / 2, 384, { size: 13, color: PALETTE.hudMuted, align: 'center', font: `600 13px ${FONT_MONO}` });
+  text(ctx, `Score ${formatNumber(state.score)} · Mission ${state.missionsDone + 1}/15 · Storm in ${formatClock(state.stormIn)}`, FIELD.width / 2, 384, { size: 13, color: PALETTE.hudMuted, align: 'center', font: `600 13px ${FONT_MONO}` });
   text(ctx, 'P resume · M change view · H mute · R restart · ? help', FIELD.width / 2, 420, { size: 12, color: PALETTE.hudGold, align: 'center', font: `600 12px ${FONT}` });
   text(ctx, 'The storm waits for no one — except when paused.', FIELD.width / 2, 452, { size: 11, color: PALETTE.hudMuted, align: 'center', font: `600 11px ${FONT}` });
 }
@@ -522,7 +573,7 @@ export function drawHelp(ctx, state) {
     ['THE SIGNAL', [
       'Scan planets and anomalies to raise the decode meter.',
       'At 10/10 the signal gives up its secret: coordinates, and a warning.',
-      'Finish all 12 missions before the storm front arrives at 04:12.',
+      'Finish all 15 missions before the storm front arrives at 04:12.',
     ]],
     ['THE CREW', [
       'CMDR. Vera Okonkwo — captain. Nav. Ilya Sorensen — routes.',
